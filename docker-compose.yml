@@ -104,8 +104,14 @@ services:
       STEAM_GC_PASSWORD: ${STEAM_GC_PASSWORD:-}
       STEAM_GC_SHARED_SECRET: ${STEAM_GC_SHARED_SECRET:-}
       STEAM_GC_IDENTITY_SECRET: ${STEAM_GC_IDENTITY_SECRET:-}
+      STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
+      ENCRYPTION_AES_KEY: ${ENCRYPTION_AES_KEY:-}
+      BACKEND_CALLBACK_URL: http://backend:8080/api/matches/ingest/callback
+      DEMO_TEMP_DIR: /tmp/demos
+      STEAM_GC_PORT: 3001
     volumes:
       - ./services/steam-gc:/app
+      - shared_demos:/tmp/demos
     command: ["sh", "-c", "if [ -f package.json ]; then npm install && npm start; else echo 'Steam GC Worker skeleton awaiting Node.js setup' && sleep infinity; fi"]
     networks:
       - sniperkoza-net
@@ -135,6 +141,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  shared_demos:
 
 networks:
   sniperkoza-net:

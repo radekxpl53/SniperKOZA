@@ -1,0 +1,17 @@
+{
+  "name": "sniperkoza-steam-gc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mikroserwis typu headless Steam GC Worker dla SniperKOZA",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "globaloffensive": "^3.3.0",
+    "ioredis": "^5.4.1",
+    "steam-totp": "^2.1.2",
+    "steam-user": "^5.3.0"
+  }
+}
