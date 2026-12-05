@@ -65,6 +65,10 @@ services:
       Steam__WebApiKey: ${STEAM_WEB_API_KEY:-}
       Services__FuzzyAiBaseUrl: ${FUZZY_AI_BASE_URL:-http://fuzzy-ai:8000}
       Services__SteamGcUrl: ${STEAM_GC_SERVICE_URL:-http://steam-gc:3001}
+      Ingest__DemoTempDirectory: /tmp/demos
+      Ingest__MaxDemoSizeMb: 350
+    volumes:
+      - shared_demos:/tmp/demos
     ports:
       - "8080:8080"
     networks:
@@ -124,8 +128,10 @@ services:
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       BACKEND_CALLBACK_URL: http://backend:8080/api/matches/ingest/callback
+      DEMO_TEMP_DIR: /tmp/demos
     volumes:
       - ./services/fuzzy-ai:/app
+      - shared_demos:/tmp/demos
     ports:
       - "8000:8000"
     command: ["sh", "-c", "if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt && uvicorn app.main:app --host 0.0.0.0 --port 8000; else echo 'Fuzzy AI skeleton awaiting FastAPI + demoparser2 setup' && sleep infinity; fi"]
@@ -135,6 +141,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  shared_demos:
 
 networks:
   sniperkoza-net:

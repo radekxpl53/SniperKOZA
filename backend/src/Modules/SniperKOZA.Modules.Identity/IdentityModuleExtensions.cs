@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SniperKOZA.Modules.Identity.Persistence;
+using SniperKOZA.Modules.Identity.Services;
+using SniperKOZA.Shared.Contracts.Identity;
 
 namespace SniperKOZA.Modules.Identity;
 
@@ -15,6 +17,8 @@ public static class IdentityModuleExtensions
             options.UseNpgsql(
                 connectionString,
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "identity")));
+
+        services.AddScoped<ISteamLinkReader, SteamLinkReader>();
 
         return services;
     }
