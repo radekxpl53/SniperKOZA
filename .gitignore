@@ -1,0 +1,57 @@
+# zmienne środowiskowe i sekrety (poza .env.example)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+sentry*.bin
+secrets/
+
+# pliki budowania .NET 10 i IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+coverage*/
+
+# pliki Node.js i Vite dla frontendu
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# pliki Python i FastAPI
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# dema CS2 i duże zbiory danych (powyżej 5 MB)
+*.dem
+*.dem.bz2
+*.parquet
+data/raw/**/*.csv
+datasets/**/*.csv
+*.large.csv
+
+# logi i pliki systemowe
+*.log
+logs/
+tmp/
+temp/
+.DS_Store
+Thumbs.db
+.idea/
