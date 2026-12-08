@@ -149,6 +149,16 @@ public sealed class MatchesIngestService(
         }
 
         var normalizedMatchId = request.MatchId.Trim();
+        if (normalizedMatchId.Length > 64)
+        {
+            return ServiceResult<IngestCallbackResponse>.Fail(422, "MatchId moze miec maksymalnie 64 znaki.");
+        }
+
+        if (request.ScoreTeamA < 0 || request.ScoreTeamB < 0)
+        {
+            return ServiceResult<IngestCallbackResponse>.Fail(422, "Wynik rund nie moze byc ujemny.");
+        }
+
         var now = DateTime.UtcNow;
 
         // sprawdzenie idempotentnosci: ten sam mecz nie moze ponownie nabijac EMA-5
@@ -175,12 +185,20 @@ public sealed class MatchesIngestService(
             return ServiceResult<IngestCallbackResponse>.Ok(new IngestCallbackResponse(normalizedMatchId, false, 0));
         }
 
+        var playedAtUtc = request.PlayedAtUtc switch
+        {
+            null => now,
+            { Kind: DateTimeKind.Utc } dt => dt,
+            { Kind: DateTimeKind.Local } dt => dt.ToUniversalTime(),
+            var dt => DateTime.SpecifyKind(dt.Value, DateTimeKind.Utc)
+        };
+
         var match = new MatchRecord
         {
             Id = Guid.NewGuid(),
             MatchId = normalizedMatchId,
-            MapName = string.IsNullOrWhiteSpace(request.MapName) ? "unknown" : request.MapName.Trim(),
-            PlayedAtUtc = request.PlayedAtUtc ?? now,
+            MapName = string.IsNullOrWhiteSpace(request.MapName) ? "unknown" : request.MapName.Trim()[..Math.Min(request.MapName.Trim().Length, 64)],
+            PlayedAtUtc = playedAtUtc,
             ScoreTeamA = request.ScoreTeamA,
             ScoreTeamB = request.ScoreTeamB,
             ReplayStatus = request.ReplayStatus,
@@ -191,8 +209,9 @@ public sealed class MatchesIngestService(
 
         var updatedPlayers = 0;
         var seenSteamIds = new HashSet<string>(StringComparer.Ordinal);
+        var players = request.Players ?? [];
 
-        foreach (var player in request.Players)
+        foreach (var player in players)
         {
             if (string.IsNullOrWhiteSpace(player.SteamId64))
             {

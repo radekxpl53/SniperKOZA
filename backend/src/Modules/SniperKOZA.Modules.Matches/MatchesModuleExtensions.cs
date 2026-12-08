@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using SniperKOZA.Modules.Matches.Controllers;
 using SniperKOZA.Modules.Matches.Options;
 using SniperKOZA.Modules.Matches.Persistence;
 using SniperKOZA.Modules.Matches.Services;
@@ -47,7 +48,11 @@ public static class MatchesModuleExtensions
 
         services.AddScoped<IIngestQueuePublisher, RedisIngestQueuePublisher>();
         services.AddScoped<MatchesIngestService>();
+        services.AddScoped<MatchesQueryService>();
         services.AddScoped<MatchesSeeder>();
+
+        services.AddControllers()
+            .AddApplicationPart(typeof(MatchesController).Assembly);
 
         return services;
     }

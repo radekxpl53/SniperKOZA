@@ -150,3 +150,19 @@ public sealed record UpdateMatchRequest(
     int ScoreTeamA,
     int ScoreTeamB,
     ReplayStatus ReplayStatus);
+
+public sealed record PlayerMatchHistoryItemDto(
+    Guid MatchRecordId,
+    string MatchId,
+    string MapName,
+    DateTime? PlayedAtUtc,
+    int ScoreTeamA,
+    int ScoreTeamB,
+    bool WonMatch,
+    int Kills,
+    int Deaths,
+    int Assists,
+    double Adr,
+    double Kast,
+    double HeadshotPercent,
+    double ImpactRating);
