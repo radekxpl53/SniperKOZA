@@ -29,6 +29,8 @@ public static class IdentityModuleExtensions
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<LoginRateLimiter>();
 
+        services.AddScoped<IdentityService>();
+        services.AddScoped<AvatarStorageService>();
         services.AddScoped<ISteamLinkReader, SteamLinkReader>();
         services.AddScoped<IdentitySeeder>();
 
