@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.OpenApi;
 using SniperKOZA.Modules.Billing;
 using SniperKOZA.Modules.Identity;
@@ -9,6 +8,7 @@ using SniperKOZA.Modules.Squads;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -19,9 +19,7 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Modularny monolit .NET 10 dla SniperKOZA (schematy: identity, squads, matches, billing)."
     });
 
-    var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
-    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
-    if (File.Exists(xmlPath))
+    foreach (var xmlPath in Directory.EnumerateFiles(AppContext.BaseDirectory, "SniperKOZA*.xml"))
     {
         options.IncludeXmlComments(xmlPath);
     }
