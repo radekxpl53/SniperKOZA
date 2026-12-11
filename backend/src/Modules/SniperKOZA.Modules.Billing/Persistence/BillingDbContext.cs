@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SniperKOZA.Modules.Billing.Entities;
 
 namespace SniperKOZA.Modules.Billing.Persistence;
 
@@ -9,9 +10,12 @@ public sealed class BillingDbContext : DbContext
     {
     }
 
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+    public DbSet<ActiveAddon> ActiveAddons => Set<ActiveAddon>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // osobny schemat PostgreSQL dla modułu Billing
         modelBuilder.HasDefaultSchema("billing");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BillingDbContext).Assembly);
     }

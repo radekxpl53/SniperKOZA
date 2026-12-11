@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SniperKOZA.Modules.Billing.Controllers;
 using SniperKOZA.Modules.Billing.Persistence;
+using SniperKOZA.Modules.Billing.Services;
 
 namespace SniperKOZA.Modules.Billing;
 
@@ -15,6 +17,12 @@ public static class BillingModuleExtensions
             options.UseNpgsql(
                 connectionString,
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "billing")));
+
+        services.AddScoped<WalletService>();
+        services.AddScoped<BillingSeeder>();
+
+        services.AddControllers()
+            .AddApplicationPart(typeof(BillingController).Assembly);
 
         return services;
     }
