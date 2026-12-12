@@ -6,6 +6,7 @@ using SniperKOZA.Modules.Matches.Controllers;
 using SniperKOZA.Modules.Matches.Options;
 using SniperKOZA.Modules.Matches.Persistence;
 using SniperKOZA.Modules.Matches.Services;
+using SniperKOZA.Shared.Contracts.Matches;
 using StackExchange.Redis;
 
 namespace SniperKOZA.Modules.Matches;
@@ -47,6 +48,7 @@ public static class MatchesModuleExtensions
         }
 
         services.AddScoped<IIngestQueuePublisher, RedisIngestQueuePublisher>();
+        services.AddScoped<IIngestJobsReader, IngestJobsReader>();
         services.AddScoped<MatchesIngestService>();
         services.AddScoped<MatchesQueryService>();
         services.AddScoped<MatchesSeeder>();

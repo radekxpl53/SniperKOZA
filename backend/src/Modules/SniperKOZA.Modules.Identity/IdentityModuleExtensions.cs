@@ -30,6 +30,7 @@ public static class IdentityModuleExtensions
         services.AddSingleton<LoginRateLimiter>();
 
         services.AddScoped<IdentityService>();
+        services.AddScoped<AdminUsersService>();
         services.AddScoped<AvatarStorageService>();
         services.AddScoped<ISteamLinkReader, SteamLinkReader>();
         services.AddScoped<IdentitySeeder>();
