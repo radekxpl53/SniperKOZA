@@ -30,7 +30,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/squads", label: "Squads", icon: Users },
   { to: "/matches", label: "Matches", icon: Swords },
   { to: "/research", label: "Research Lab", icon: FlaskConical },
-  { to: "/auth", label: "Account & Auth", icon: ShieldCheck }
+  { to: "/auth", label: "Account & Auth", icon: ShieldCheck },
+  { to: "/admin", label: "Admin", icon: ShieldCheck }
 ];
 
 export function AppLayout({ children }: { children: ReactNode }) {

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SniperKOZA.Modules.Squads.Entities;
 
 namespace SniperKOZA.Modules.Squads.Persistence;
 
@@ -8,6 +9,9 @@ public sealed class SquadsDbContext : DbContext
         : base(options)
     {
     }
+
+    public DbSet<Squad> Squads => Set<Squad>();
+    public DbSet<SquadMember> SquadMembers => Set<SquadMember>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -3,10 +3,12 @@ import { AppLayout } from "./components/layout/AppLayout";
 import { AuthProvider } from "./context/AuthContext";
 import { HttpErrorProvider } from "./context/HttpErrorContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { AdminPage } from "./pages/AdminPage";
 import { AuthPage } from "./pages/AuthPage";
 import { HttpErrorPage } from "./pages/HttpErrorPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { SquadsPage } from "./pages/SquadsPage";
 
 export function App() {
   return (
@@ -37,16 +39,7 @@ export function App() {
                     />
                   }
                 />
-                <Route
-                  path="/squads"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Squads & 5-Player Team Builder"
-                      description="Assemble 5-player rosters, inspect radar profiles, and evaluate ANFIS synergy."
-                      endpointPrefix="/api/squads"
-                    />
-                  }
-                />
+                <Route path="/squads" element={<SquadsPage />} />
                 <Route
                   path="/matches"
                   element={
@@ -68,6 +61,7 @@ export function App() {
                   }
                 />
                 <Route path="/auth" element={<AuthPage />} />
+                <Route path="/admin" element={<AdminPage />} />
                 <Route
                   path="*"
                   element={
