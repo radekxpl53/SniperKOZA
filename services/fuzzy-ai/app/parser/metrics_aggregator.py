@@ -104,6 +104,25 @@ def _col(df: pd.DataFrame, *names: str) -> str | None:
     return None
 
 
+def _filter_warmup(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty or "is_warmup_period" not in df.columns:
+        return df
+    mask = ~df["is_warmup_period"].fillna(False).astype(bool)
+    return df.loc[mask]
+
+
+def _events_start_at_zero(*dfs: pd.DataFrame) -> bool:
+    for df in dfs:
+        if df is None or df.empty:
+            continue
+        r_col = _col(df, "total_rounds_played", "round")
+        if r_col:
+            valid = df[r_col].dropna()
+            if not valid.empty and int(valid.min()) == 0:
+                return True
+    return False
+
+
 def aggregate_match_metrics(
     player_info_df: pd.DataFrame,
     deaths_df: pd.DataFrame,
@@ -111,8 +130,57 @@ def aggregate_match_metrics(
     round_ends_df: pd.DataFrame,
 ) -> tuple[int, int, list[IngestCallbackPlayerDto]]:
     """agreguje surowe zdarzenia z dema CS2 na wynik meczu i statystyki graczy."""
+    deaths_df = _filter_warmup(deaths_df)
+    hurts_df = _filter_warmup(hurts_df)
+    round_ends_df = _filter_warmup(round_ends_df)
+
     starting_side: dict[str, int] = {}
     player_round_sides: dict[int, dict[str, int]] = defaultdict(dict)
+
+    round_winners: dict[int, int] = {}
+    if round_ends_df is not None and not round_ends_df.empty:
+        r_col = _col(round_ends_df, "round", "total_rounds_played")
+        w_col = _col(round_ends_df, "winner")
+        for idx, row in round_ends_df.iterrows():
+            r_num = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else int(idx) + 1
+            winner_num = normalize_team_num(row[w_col]) if w_col else None
+            if winner_num in (2, 3):
+                round_winners[r_num] = winner_num
+
+    # w CS2 demoparser2 zdarzenia w 1. rundzie maja total_rounds_played=0, a round_end ma juz 1
+    event_round_offset = (
+        1
+        if round_winners and min(round_winners.keys()) >= 1 and _events_start_at_zero(deaths_df, hurts_df)
+        else 0
+    )
+
+    # rejestrujemy strony graczy w rundach ze zdarzen smierci i obrazen
+    for df in (deaths_df, hurts_df):
+        if df is None or df.empty:
+            continue
+        r_col = _col(df, "total_rounds_played", "round")
+        for _, row in df.iterrows():
+            raw_r = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
+            r_num = raw_r + event_round_offset if r_col else raw_r
+            for sid_name, team_name in (
+                ("attacker_steamid", "attacker_team_num"),
+                ("user_steamid", "user_team_num"),
+            ):
+                if sid_name in df.columns:
+                    sid = normalize_steam_id(row[sid_name])
+                    t_num = normalize_team_num(row[team_name]) if team_name in df.columns else None
+                    if sid and t_num in (2, 3):
+                        player_round_sides[r_num][sid] = t_num
+
+    # strony startowe bierzemy z pierwszej zaobserwowanej rundy, bo player_info ma stan koncowy
+    if player_round_sides:
+        first_round = min(player_round_sides.keys())
+        for sid, t_num in player_round_sides[first_round].items():
+            starting_side.setdefault(sid, t_num)
+        for r_num in sorted(player_round_sides.keys()):
+            for sid, t_num in player_round_sides[r_num].items():
+                if sid not in starting_side:
+                    starting_side[sid] = t_num
 
     if player_info_df is not None and not player_info_df.empty:
         sid_col = _col(player_info_df, "steamid", "steam_id", "XUID")
@@ -127,34 +195,6 @@ def aggregate_match_metrics(
                     starting_side.setdefault(sid, team_num)
                 else:
                     starting_side.setdefault(sid, 3)
-
-    round_winners: dict[int, int] = {}
-    if round_ends_df is not None and not round_ends_df.empty:
-        r_col = _col(round_ends_df, "total_rounds_played", "round")
-        w_col = _col(round_ends_df, "winner")
-        for idx, row in round_ends_df.iterrows():
-            r_num = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else int(idx) + 1
-            winner_num = normalize_team_num(row[w_col]) if w_col else None
-            if winner_num in (2, 3):
-                round_winners[r_num] = winner_num
-
-    # rejestrujemy strony graczy w rundach ze zdarzen smierci i obrazen
-    for df in (deaths_df, hurts_df):
-        if df is None or df.empty:
-            continue
-        r_col = _col(df, "total_rounds_played", "round")
-        for _, row in df.iterrows():
-            r_num = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
-            for sid_name, team_name in (
-                ("attacker_steamid", "attacker_team_num"),
-                ("user_steamid", "user_team_num"),
-            ):
-                if sid_name in df.columns:
-                    sid = normalize_steam_id(row[sid_name])
-                    t_num = normalize_team_num(row[team_name]) if team_name in df.columns else None
-                    if sid and t_num in (2, 3):
-                        player_round_sides[r_num][sid] = t_num
-                        starting_side.setdefault(sid, t_num)
 
     all_players = sorted(starting_side.keys())
     if not all_players:
@@ -180,8 +220,8 @@ def aggregate_match_metrics(
         elif winner_side == b_side:
             score_team_b += 1
 
-    # jesli demo nie mialo pelnych informacji o round_end, wyznaczamy liczbe rund z danych
-    rounds_observed = set(round_winners.keys()) | set(player_round_sides.keys())
+    # jesli demo ma pelne round_end, ignorujemy w liczniku rund ewentualne kille po ostatniej rundzie
+    rounds_observed = set(round_winners.keys()) if round_winners else set(player_round_sides.keys())
     total_rounds = max(len(rounds_observed), score_team_a + score_team_b, 1)
 
     kills = Counter()
@@ -215,7 +255,8 @@ def aggregate_match_metrics(
 
             dmg = float(row[dmg_col]) if dmg_col and not pd.isna(row[dmg_col]) else 0.0
             dmg = max(0.0, min(dmg, 100.0))
-            r_num = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
+            raw_r = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
+            r_num = raw_r + event_round_offset if r_col else raw_r
 
             total_damage[attacker] += dmg
             damage_per_round[attacker][r_num] += dmg
@@ -229,7 +270,8 @@ def aggregate_match_metrics(
 
         deaths_by_round: dict[int, list[dict]] = defaultdict(list)
         for _, row in ordered_deaths.iterrows():
-            r_num = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
+            raw_r = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
+            r_num = raw_r + event_round_offset if r_col else raw_r
             deaths_by_round[r_num].append(row.to_dict())
 
         for r_num, events in deaths_by_round.items():

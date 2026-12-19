@@ -9,6 +9,8 @@ COPY src/Modules/SniperKOZA.Modules.Squads/SniperKOZA.Modules.Squads.csproj src/
 COPY src/Modules/SniperKOZA.Modules.Matches/SniperKOZA.Modules.Matches.csproj src/Modules/SniperKOZA.Modules.Matches/
 COPY src/Modules/SniperKOZA.Modules.Billing/SniperKOZA.Modules.Billing.csproj src/Modules/SniperKOZA.Modules.Billing/
 COPY tests/SniperKOZA.Modules.Matches.Tests/SniperKOZA.Modules.Matches.Tests.csproj tests/SniperKOZA.Modules.Matches.Tests/
+COPY tests/SniperKOZA.Modules.Identity.Tests/SniperKOZA.Modules.Identity.Tests.csproj tests/SniperKOZA.Modules.Identity.Tests/
+COPY tests/SniperKOZA.Modules.Squads.Tests/SniperKOZA.Modules.Squads.Tests.csproj tests/SniperKOZA.Modules.Squads.Tests/
 
 RUN dotnet restore SniperKOZA.sln
 
