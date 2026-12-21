@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SniperKOZA.Modules.Squads.Options;
 using SniperKOZA.Modules.Squads.Persistence;
 using SniperKOZA.Modules.Squads.Services;
+using SniperKOZA.Shared.Contracts.Squads;
 
 namespace SniperKOZA.Modules.Squads;
 
@@ -23,6 +24,7 @@ public static class SquadsModuleExtensions
         services.AddScoped<SquadLogoStorageService>();
         services.AddScoped<SquadsService>();
         services.AddScoped<SquadsSeeder>();
+        services.AddScoped<ISquadProfileReader, SquadProfileReader>();
 
         return services;
     }

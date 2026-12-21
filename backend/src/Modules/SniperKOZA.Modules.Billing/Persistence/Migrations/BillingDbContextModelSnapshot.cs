@@ -65,6 +65,86 @@ namespace SniperKOZA.Modules.Billing.Persistence.Migrations
                     b.ToTable("active_addons", "billing");
                 });
 
+            modelBuilder.Entity("SniperKOZA.Modules.Billing.Entities.LfgPost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1200)
+                        .HasColumnType("character varying(1200)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DesiredRole")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("desired_role");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsPromoted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_promoted");
+
+                    b.Property<int>("MinRank")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_rank");
+
+                    b.Property<string>("PreferredMaps")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("preferred_maps");
+
+                    b.Property<DateTime?>("PromotedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("promoted_until_utc");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("squad_id");
+
+                    b.Property<string>("SquadName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("squad_name");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SquadId");
+
+                    b.HasIndex("DesiredRole", "MinRank");
+
+                    b.HasIndex("IsActive", "IsPromoted", "CreatedAtUtc");
+
+                    b.ToTable("lfg_posts", "billing");
+                });
+
             modelBuilder.Entity("SniperKOZA.Modules.Billing.Entities.Wallet", b =>
                 {
                     b.Property<Guid>("Id")
