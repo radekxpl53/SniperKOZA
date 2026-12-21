@@ -13,6 +13,7 @@ public sealed class BillingDbContext : DbContext
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<ActiveAddon> ActiveAddons => Set<ActiveAddon>();
+    public DbSet<LfgPost> LfgPosts => Set<LfgPost>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -20,6 +20,8 @@ public static class BillingModuleExtensions
 
         services.AddScoped<WalletService>();
         services.AddScoped<BillingSeeder>();
+        services.AddScoped<LfgService>();
+        services.AddScoped<LfgSeeder>();
 
         services.AddControllers()
             .AddApplicationPart(typeof(BillingController).Assembly);
