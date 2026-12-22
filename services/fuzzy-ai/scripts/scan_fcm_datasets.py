@@ -8,11 +8,11 @@ from app.fuzzy.fcm import fuzzy_c_means, partition_coefficient, partition_entrop
 CSV_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "processed"
 COLUMNS = ["adr", "kast", "entry_success", "utility_damage", "clutch_winrate", "flash_assists", "headshot_percent"]
 K_VALUES = [2, 3, 4, 5, 6, 7, 8]
-M_VALUES = [1.15, 1.25, 1.35, 1.5, 1.8, 2.0]
+M_VALUES = [1.05, 1.15, 1.25, 1.35, 1.5, 1.75, 2.0]
 MAX_ITER = 300
 SEED = 42
 
-df1 = pd.read_csv(CSV_PATH / "csds_cs2_players.csv")
+df1 = pd.read_csv(CSV_PATH / "csds_cs2_players_clean.csv")
 df2 = pd.read_csv(CSV_PATH / "own_cs2_matches.csv")
 df2_only5v5 = df2["is_5v5"] == True
 df2 = df2[df2_only5v5].copy()

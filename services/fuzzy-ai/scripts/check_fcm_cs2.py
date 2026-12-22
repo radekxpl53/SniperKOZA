@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from app.fuzzy.fcm import fuzzy_c_means
 
-CSV_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "processed" / "csds_cs2_players.csv"
+CSV_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "processed" / "csds_cs2_players_clean.csv"
 COLUMNS = ["adr", "kast", "entry_success", "utility_damage", "clutch_winrate", "flash_assists", "headshot_percent"]
 N_CLUSTERS = 4
 M = 1.3

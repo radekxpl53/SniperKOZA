@@ -1,6 +1,4 @@
 import numpy as np
-from numpy import ufunc
-
 
 def _validate_inputs(X, n_clusters, m, max_iter, tol):
     float_matrix = np.asarray(X, dtype=float)
@@ -26,7 +24,7 @@ def _update_centers(X, U, m):
     um_sum = um.sum(axis=0, keepdims=True)
     weights = um_sum.T
 
-    if np.any(weights <= 0.0) : raise ValueError("powstał pusty/zdegradowany klaster")
+    if np.any(weights <= 0.0) : raise ValueError("powstał pusty/zdegenerowany klaster")
 
     return numerator/weights
 
@@ -93,14 +91,16 @@ def fuzzy_c_means(X, n_clusters, m=2.0, max_iter=100, tol=1e-5, seed=None):
     }
 
 def partition_coefficient(U):
-    U_float_2 = (np.asarray(U, dtype=float))**2
+    U_float = np.asarray(U, dtype=float)
+    U_float_2 = U_float**2
     U_float_2_sum = U_float_2.sum()
-    return float(U_float_2_sum / U.shape[0])
+    return float(U_float_2_sum / U_float.shape[0])
 
 def partition_entropy(U):
-    positive = U > 0.0
-    sigmy = np.sum(U[positive] * np.log(U[positive]))
-    return float((-1)*sigmy / U.shape[0])
+    U_float = np.asarray(U, dtype=float)
+    positive = U_float > 0.0
+    sigmy = np.sum(U_float[positive] * np.log(U_float[positive]))
+    return float((-1)*sigmy / U_float.shape[0])
 
 def xie_beni_index(X, U, centers, m):
     X_float = np.asarray(X, dtype=float)
@@ -115,7 +115,7 @@ def xie_beni_index(X, U, centers, m):
     min_sq_dist = float(kxk_2.min())
     if min_sq_dist <= 0.0: return float("inf")
 
-    return float(numerator / (U.shape[0] * min_sq_dist))
+    return float(numerator / (U_float.shape[0] * min_sq_dist))
 
 
 if __name__ == "__main__":

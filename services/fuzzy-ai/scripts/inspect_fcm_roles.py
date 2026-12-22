@@ -19,14 +19,14 @@ COLUMNS = [
     "flash_assists",
     "headshot_percent",
 ]
-CONFIGS = [(6, 1.15), (7, 1.25)]
+CONFIGS = [(5, 1.15), (6, 1.15), (6, 1.35), (7, 1.25), (8, 1.15)]
 MAX_ITER = 300
 SEED = 42
 
 pd.set_option("display.max_columns", 25)
 pd.set_option("display.width", 180)
 
-df1 = pd.read_csv(CSV_PATH / "csds_cs2_players.csv")
+df1 = pd.read_csv(CSV_PATH / "csds_cs2_players_clean.csv")
 df2 = pd.read_csv(CSV_PATH / "own_cs2_matches.csv")
 df2 = df2[df2["is_5v5"] == True].copy()
 
