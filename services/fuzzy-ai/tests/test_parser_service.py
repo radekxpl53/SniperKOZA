@@ -239,3 +239,44 @@ def test_process_queue_message_reports_failed_when_file_missing(tmp_path: Path):
     assert result.replay_status == ReplayStatus.FAILED
     assert result.error_message is not None
     assert len(sent_payloads) == 1
+
+
+def test_aggregate_match_metrics_caps_overkill_damage_using_remaining_hp():
+    p1, p2 = "76561198000000001", "76561198000000002"
+    player_info = pd.DataFrame(
+        [
+            {"steamid": p1, "team_number": 3},
+            {"steamid": p2, "team_number": 2},
+        ]
+    )
+    hurts = pd.DataFrame(
+        [
+            {
+                "total_rounds_played": 0,
+                "tick": 10,
+                "attacker_steamid": p1,
+                "attacker_team_num": 3,
+                "user_steamid": p2,
+                "user_team_num": 2,
+                "dmg_health": 75,
+                "health": 25,
+                "weapon": "p250",
+            },
+            {
+                "total_rounds_played": 0,
+                "tick": 20,
+                "attacker_steamid": p1,
+                "attacker_team_num": 3,
+                "user_steamid": p2,
+                "user_team_num": 2,
+                "dmg_health": 150,
+                "health": 0,
+                "weapon": "p250",
+            },
+        ]
+    )
+    round_ends = pd.DataFrame([{"total_rounds_played": 0, "winner": 3}])
+
+    _a, _b, players = aggregate_match_metrics(player_info, pd.DataFrame(), hurts, round_ends)
+    by_sid = {p.steam_id64: p for p in players}
+    assert by_sid[p1].adr == 100.0

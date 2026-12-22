@@ -242,21 +242,36 @@ def aggregate_match_metrics(
     clutch_wins = Counter()
 
     if hurts_df is not None and not hurts_df.empty:
-        r_col = _col(hurts_df, "total_rounds_played", "round")
-        dmg_col = _col(hurts_df, "dmg_health_real", "dmg_health")
-        wep_col = _col(hurts_df, "weapon")
-        for _, row in hurts_df.iterrows():
-            attacker = normalize_steam_id(row["attacker_steamid"]) if "attacker_steamid" in hurts_df.columns else None
-            victim = normalize_steam_id(row["user_steamid"]) if "user_steamid" in hurts_df.columns else None
+        sort_col = "tick" if "tick" in hurts_df.columns else None
+        ordered_hurts = hurts_df.sort_values(sort_col) if sort_col else hurts_df
+        r_col = _col(ordered_hurts, "total_rounds_played", "round")
+        dmg_col = _col(ordered_hurts, "dmg_health_real", "dmg_health")
+        has_real_dmg = dmg_col == "dmg_health_real"
+        has_health_col = "health" in ordered_hurts.columns
+        wep_col = _col(ordered_hurts, "weapon")
+        remaining_hp: dict[tuple[int, str], float] = {}
+
+        for _, row in ordered_hurts.iterrows():
+            attacker = normalize_steam_id(row["attacker_steamid"]) if "attacker_steamid" in ordered_hurts.columns else None
+            victim = normalize_steam_id(row["user_steamid"]) if "user_steamid" in ordered_hurts.columns else None
             if not attacker or not victim or attacker == victim:
                 continue
             if _same_team(attacker, victim, team_a_players, team_b_players):
                 continue
 
-            dmg = float(row[dmg_col]) if dmg_col and not pd.isna(row[dmg_col]) else 0.0
-            dmg = max(0.0, min(dmg, 100.0))
             raw_r = int(row[r_col]) if r_col and not pd.isna(row[r_col]) else 1
             r_num = raw_r + event_round_offset if r_col else raw_r
+            dmg = float(row[dmg_col]) if dmg_col and not pd.isna(row[dmg_col]) else 0.0
+
+            # w CS2 dmg_health potrafi przekroczyc pozostale HP ofiary (overkill)
+            if not has_real_dmg and has_health_col and not pd.isna(row["health"]):
+                hp_key = (r_num, victim)
+                prev_hp = remaining_hp.get(hp_key, 100.0)
+                dmg = max(0.0, min(dmg, prev_hp))
+                rem_hp = max(0.0, float(row["health"]))
+                remaining_hp[hp_key] = min(prev_hp, rem_hp)
+            else:
+                dmg = max(0.0, min(dmg, 100.0))
 
             total_damage[attacker] += dmg
             damage_per_round[attacker][r_num] += dmg
