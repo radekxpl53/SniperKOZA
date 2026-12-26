@@ -7,6 +7,7 @@ using SniperKOZA.Modules.Matches.Options;
 using SniperKOZA.Modules.Matches.Persistence;
 using SniperKOZA.Modules.Matches.Services;
 using SniperKOZA.Shared.Contracts.Matches;
+using SniperKOZA.Shared.Contracts.Matches;
 using StackExchange.Redis;
 
 namespace SniperKOZA.Modules.Matches;
@@ -52,6 +53,7 @@ public static class MatchesModuleExtensions
         services.AddScoped<MatchesIngestService>();
         services.AddScoped<MatchesQueryService>();
         services.AddScoped<MatchesSeeder>();
+        services.AddScoped<IPlayerFcmProfileReader, PlayerFcmProfileReader>();
 
         services.AddControllers()
             .AddApplicationPart(typeof(MatchesController).Assembly);
