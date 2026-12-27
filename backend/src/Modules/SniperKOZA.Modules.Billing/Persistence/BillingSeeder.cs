@@ -101,6 +101,26 @@ public sealed class BillingSeeder(BillingDbContext dbContext)
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        var hasSeedDiscount = await dbContext.TimedDiscounts
+            .AsNoTracking()
+            .AnyAsync(d => d.Code == "WINTER20", cancellationToken);
+
+        if (!hasSeedDiscount)
+        {
+            dbContext.TimedDiscounts.Add(new TimedDiscount
+            {
+                Id = Guid.NewGuid(),
+                Code = "WINTER20",
+                TargetAddonType = null,
+                DiscountPercent = 20.00m,
+                IsActive = true,
+                StartsAtUtc = now.AddHours(-1),
+                ExpiresAtUtc = now.AddDays(7),
+                CreatedAtUtc = now
+            });
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
         return new SeedBillingResponse(walletsCreated, newTransactions.Count);
     }
 

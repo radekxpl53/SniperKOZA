@@ -6,9 +6,11 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { AdminPage } from "./pages/AdminPage";
 import { AuthPage } from "./pages/AuthPage";
 import { HttpErrorPage } from "./pages/HttpErrorPage";
+import { LfgPage } from "./pages/LfgPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SquadsPage } from "./pages/SquadsPage";
+import { WalletPage } from "./pages/WalletPage";
 
 export function App() {
   return (
@@ -19,26 +21,8 @@ export function App() {
             <AppLayout>
               <Routes>
                 <Route path="/" element={<OverviewPage />} />
-                <Route
-                  path="/lfg"
-                  element={
-                    <ModulePlaceholderPage
-                      title="LFG Recruitment Board"
-                      description="Browse squad listings, filter by rank or role, and match candidates to tactical gaps."
-                      endpointPrefix="/api/lfg"
-                    />
-                  }
-                />
-                <Route
-                  path="/wallet"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Prepaid PLN Wallet & Addons"
-                      description="Manage PLN balance, atomic transactions, timed LFG promotions, and PDF reports."
-                      endpointPrefix="/api/billing"
-                    />
-                  }
-                />
+                <Route path="/lfg" element={<LfgPage />} />
+                <Route path="/wallet" element={<WalletPage />} />
                 <Route path="/squads" element={<SquadsPage />} />
                 <Route
                   path="/matches"
