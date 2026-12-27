@@ -14,6 +14,7 @@ public sealed class BillingDbContext : DbContext
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<ActiveAddon> ActiveAddons => Set<ActiveAddon>();
     public DbSet<LfgPost> LfgPosts => Set<LfgPost>();
+    public DbSet<TimedDiscount> TimedDiscounts => Set<TimedDiscount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

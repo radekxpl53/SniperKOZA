@@ -1,9 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using SniperKOZA.Modules.Billing;
+using SniperKOZA.Modules.Billing.Services;
 using SniperKOZA.Modules.Identity;
 using SniperKOZA.Modules.Identity.Options;
 using SniperKOZA.Modules.Identity.Persistence;
@@ -94,6 +98,15 @@ builder.Services
     .AddMatchesModule(builder.Configuration)
     .AddBillingModule(builder.Configuration);
 
+var hangfireConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var enableHangfire = !EF.IsDesignTime && !string.IsNullOrWhiteSpace(hangfireConnectionString);
+if (enableHangfire)
+{
+    builder.Services.AddHangfire(config =>
+        config.UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnectionString)));
+    builder.Services.AddHangfireServer();
+}
+
 var app = builder.Build();
 
 app.UseCors("SpaCors");
@@ -109,6 +122,23 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (enableHangfire)
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        try
+        {
+            RecurringJob.AddOrUpdate<AddonExpirationWorker>(
+                "expire-billing-addons-utc",
+                worker => worker.ExpireElapsedAsync(CancellationToken.None),
+                Cron.Minutely);
+        }
+        catch
+        {
+        }
+    });
+}
 
 app.MapGet("/health", async (IdentityDbContext identityDb, CancellationToken cancellationToken) =>
 {

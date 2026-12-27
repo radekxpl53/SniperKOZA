@@ -13,6 +13,7 @@ namespace SniperKOZA.Modules.Billing.Controllers;
 [Tags("LFG")]
 public sealed class LfgController(
     LfgService lfgService,
+    BillingPdfReportService pdfReportService,
     LfgSeeder seeder) : ControllerBase
 {
     [AllowAnonymous]
@@ -192,6 +193,23 @@ public sealed class LfgController(
         }
 
         return Ok(result.Data);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("lfg/{id:guid}/report.pdf")]
+    [EndpointSummary("Export tactical LFG matchmaking report as PDF")]
+    [EndpointDescription("Generates a QuestPDF tactical report for an LFG post including squad role gaps and ranked FCM candidates.")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadTacticalReport(Guid id, CancellationToken cancellationToken)
+    {
+        var pdfBytes = await pdfReportService.GenerateTacticalLfgReportAsync(id, cancellationToken);
+        if (pdfBytes is null)
+        {
+            return Problem(statusCode: 404, title: "Not Found", detail: $"LFG post {id} was not found.");
+        }
+
+        return File(pdfBytes, "application/pdf", $"sniperkoza-lfg-tactical-{id}.pdf");
     }
 
     [AllowAnonymous]
