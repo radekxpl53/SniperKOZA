@@ -121,6 +121,7 @@ public sealed class MatchesController(
     /// <summary>reczny upload pliku .dem lub .dem.bz2 jako plan awaryjny</summary>
     [HttpPost("ingest/upload")]
     [RequestSizeLimit(370_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 370_000_000)]
     [ProducesResponseType(typeof(IngestUploadResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<IngestUploadResponse>> UploadDemo(

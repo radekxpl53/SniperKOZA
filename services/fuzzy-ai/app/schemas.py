@@ -99,3 +99,43 @@ class HealthResponse(BaseModel):
     timestamp_utc: datetime = Field(alias="timestampUtc")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class SquadSynergyRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    adr_avg: float = Field(alias="adrAvg", ge=0.0)
+    kast_avg: float = Field(alias="kastAvg", ge=0.0, le=100.0)
+    adr_std: float = Field(alias="adrStd", ge=0.0)
+    assists_per_round: float = Field(alias="assistsPerRound", ge=0.0)
+
+
+class SquadSynergyResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    predicted_round_win_share: float = Field(alias="predictedRoundWinShare")
+    top_rules: list[str] = Field(alias="topRules")
+    model_name: str = Field(alias="modelName")
+
+
+class PlayerProfileRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    adr: float = Field(ge=0.0)
+    kast: float = Field(ge=0.0, le=100.0)
+    entry_success: float = Field(alias="entrySuccess", ge=0.0, le=100.0)
+    utility_damage: float = Field(alias="utilityDamage", ge=0.0)
+    clutch_winrate: float = Field(alias="clutchWinrate", ge=0.0, le=100.0)
+    flash_assists: float = Field(alias="flashAssists", ge=0.0)
+    headshot_percent: float = Field(alias="headshotPercent", ge=0.0, le=100.0)
+    dominant_weapon_category: str = Field(alias="dominantWeaponCategory", min_length=1)
+
+
+class PlayerProfileResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    memberships: dict[str, float]
+    dominant_role: str = Field(alias="dominantRole")
+    is_flex: bool = Field(alias="isFlex")
+    weapon_style: str = Field(alias="weaponStyle")
+

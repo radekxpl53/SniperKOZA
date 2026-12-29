@@ -8,17 +8,27 @@ import tempfile
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from app.config import get_settings
+from app.fuzzy.service import FuzzyServiceState
 from app.parser.decompressor import DemoFileError
 from app.parser.demo_extractor import extract_match_from_demo
-from app.schemas import HealthResponse, IngestCallbackRequest
+from app.schemas import (
+    HealthResponse,
+    IngestCallbackRequest,
+    PlayerProfileRequest,
+    PlayerProfileResponse,
+    SquadSynergyRequest,
+    SquadSynergyResponse,
+)
 from app.worker.redis_consumer import RedisDemoWorker
 
 settings = get_settings()
 worker = RedisDemoWorker(settings)
+fuzzy_state = FuzzyServiceState()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    fuzzy_state.load()
     await worker.start()
     try:
         yield
@@ -29,7 +39,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="SniperKOZA Parser & Fuzzy AI Service",
     version="0.1.0",
-    description="Mikroserwis Python FastAPI do parsowania plikow .dem CS2 oraz przyszlych modulow rozmytych.",
+    description="Mikroserwis Python FastAPI do parsowania plikow .dem CS2 oraz modulow rozmytych FCM i ANFIS (TSK).",
     lifespan=lifespan,
 )
 
@@ -73,3 +83,51 @@ async def parse_uploaded_demo(file: UploadFile = File(...)) -> IngestCallbackReq
     finally:
         await file.close()
         tmp_path.unlink(missing_ok=True)
+
+
+@app.post("/api/fuzzy/synergy", response_model=SquadSynergyResponse, tags=["Fuzzy AI"])
+def predict_squad_synergy(payload: SquadSynergyRequest) -> SquadSynergyResponse:
+    try:
+        score, top_rules, model_name = fuzzy_state.predict_synergy(
+            [
+                payload.adr_avg,
+                payload.kast_avg,
+                payload.adr_std,
+                payload.assists_per_round,
+            ]
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return SquadSynergyResponse(
+        predicted_round_win_share=score,
+        top_rules=top_rules,
+        model_name=model_name,
+    )
+
+
+@app.post("/api/fuzzy/profile", response_model=PlayerProfileResponse, tags=["Fuzzy AI"])
+def profile_player_fcm(payload: PlayerProfileRequest) -> PlayerProfileResponse:
+    try:
+        memberships, dominant_role, is_flex, weapon_style = fuzzy_state.profile_player(
+            [
+                payload.adr,
+                payload.kast,
+                payload.entry_success,
+                payload.utility_damage,
+                payload.clutch_winrate,
+                payload.flash_assists,
+                payload.headshot_percent,
+            ],
+            dominant_weapon_category=payload.dominant_weapon_category,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return PlayerProfileResponse(
+        memberships=memberships,
+        dominant_role=dominant_role,
+        is_flex=is_flex,
+        weapon_style=weapon_style,
+    )
+

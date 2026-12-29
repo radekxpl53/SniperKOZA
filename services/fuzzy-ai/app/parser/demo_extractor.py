@@ -37,7 +37,7 @@ def extract_match_from_demo(
             parser,
             ["player_death", "player_hurt", "round_end"],
             player=["team_num"],
-            other=["total_rounds_played"],
+            other=["total_rounds_played", "is_warmup_period"],
         )
 
         deaths_df = events_map.get("player_death", pd.DataFrame())

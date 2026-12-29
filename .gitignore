@@ -44,6 +44,7 @@ ENV/
 *.dem.bz2
 *.parquet
 data/raw/**/*.csv
+**/data/raw/
 datasets/**/*.csv
 *.large.csv
 
