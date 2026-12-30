@@ -63,6 +63,7 @@ services:
       Jwt__RefreshTokenDays: ${JWT_REFRESH_TOKEN_DAYS:-7}
       Encryption__AesKey: ${ENCRYPTION_AES_KEY:-}
       Steam__WebApiKey: ${STEAM_WEB_API_KEY:-}
+      Frontend__BaseUrl: ${FRONTEND_BASE_URL:-http://localhost:5173}
       Services__FuzzyAiBaseUrl: ${FUZZY_AI_BASE_URL:-http://fuzzy-ai:8000}
       Services__SteamGcUrl: ${STEAM_GC_SERVICE_URL:-http://steam-gc:3001}
       Ingest__DemoTempDirectory: /tmp/demos

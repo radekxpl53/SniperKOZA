@@ -495,10 +495,82 @@ public sealed partial class IdentityService(
                 new SteamLinkStatusDto(false, null, false, null, null));
         }
 
+        var hasAuthCode = !string.IsNullOrWhiteSpace(link.AuthCodeEnc);
         return new ServiceResult<SteamLinkStatusDto>(
             true,
             200,
-            new SteamLinkStatusDto(true, link.SteamId64, true, "****-****-****", link.KnownSharecode));
+            new SteamLinkStatusDto(
+                true,
+                link.SteamId64,
+                hasAuthCode,
+                hasAuthCode ? "****-****-****" : null,
+                link.KnownSharecode));
+    }
+
+    public async Task<ServiceResult<AuthResponse>> LoginOrRegisterWithSteamAsync(
+        string steamId64,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedSteamId = steamId64?.Trim() ?? string.Empty;
+        if (!SteamIdRegex().IsMatch(normalizedSteamId) || !normalizedSteamId.StartsWith("7656119", StringComparison.Ordinal))
+        {
+            return Fail<AuthResponse>(422, "nieprawidłowy identyfikator SteamID64");
+        }
+
+        var now = DateTime.UtcNow;
+        var existingLink = await dbContext.SteamLinks
+            .Include(s => s.User)
+            .FirstOrDefaultAsync(s => s.SteamId64 == normalizedSteamId, cancellationToken);
+
+        User user;
+        if (existingLink is not null)
+        {
+            user = existingLink.User;
+            if (!user.IsActive)
+            {
+                return Fail<AuthResponse>(403, "konto zostało zablokowane przez administratora");
+            }
+        }
+        else
+        {
+            var syntheticEmail = $"{normalizedSteamId}@steam.local";
+            var randomSecret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
+            user = new User
+            {
+                Id = Guid.NewGuid(),
+                Email = syntheticEmail,
+                PasswordHash = passwordHasher.HashPassword(randomSecret),
+                Role = "Player",
+                TotpEnabled = false,
+                IsActive = true,
+                CreatedAtUtc = now
+            };
+
+            var link = new SteamLink
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                SteamId64 = normalizedSteamId,
+                AuthCodeEnc = string.Empty,
+                KnownSharecode = null,
+                User = user
+            };
+
+            user.SteamLink = link;
+            dbContext.Users.Add(user);
+            dbContext.SteamLinks.Add(link);
+        }
+
+        var (refreshRaw, _) = IssueRefreshToken(user.Id, now);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var accessToken = jwtService.CreateAccessToken(user, now);
+        return new ServiceResult<AuthResponse>(
+            true,
+            200,
+            new AuthResponse(false, null, accessToken, jwtService.AccessTokenLifetimeSeconds, MapProfile(user)),
+            RefreshToken: refreshRaw);
     }
 
     public async Task<ServiceResult<SteamLinkStatusDto>> UpsertSteamLinkAsync(

@@ -29,6 +29,11 @@ public static class IdentityModuleExtensions
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<LoginRateLimiter>();
 
+        services.AddHttpClient<SteamOpenIdService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+
         services.AddScoped<IdentityService>();
         services.AddScoped<AdminUsersService>();
         services.AddScoped<AvatarStorageService>();

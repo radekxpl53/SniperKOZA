@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SniperKOZA.Modules.Identity.Contracts;
 using SniperKOZA.Modules.Identity.Services;
+using SniperKOZA.Shared.Contracts.Steam;
 
 namespace SniperKOZA.Modules.Identity.Controllers;
 
@@ -12,7 +13,8 @@ namespace SniperKOZA.Modules.Identity.Controllers;
 [Tags("Identity - Profile & TOTP")]
 public sealed class ProfileController(
     IdentityService identityService,
-    AvatarStorageService avatarStorage) : ControllerBase
+    AvatarStorageService avatarStorage,
+    ISteamProfileResolver? steamProfileResolver = null) : ControllerBase
 {
     [Authorize]
     [HttpGet("profile")]
@@ -33,7 +35,7 @@ public sealed class ProfileController(
             return Problem(statusCode: result.StatusCode, title: "Nie znaleziono profilu", detail: result.Error);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichProfileAsync(result.Data, cancellationToken));
     }
 
     [Authorize]
@@ -57,7 +59,7 @@ public sealed class ProfileController(
             return Problem(statusCode: result.StatusCode, title: "Błąd aktualizacji profilu", detail: result.Error);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichProfileAsync(result.Data, cancellationToken));
     }
 
     [Authorize]
@@ -100,7 +102,7 @@ public sealed class ProfileController(
             return Problem(statusCode: result.StatusCode, title: "Błąd aktywacji TOTP", detail: result.Error);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichProfileAsync(result.Data, cancellationToken));
     }
 
     [Authorize]
@@ -123,7 +125,7 @@ public sealed class ProfileController(
             return Problem(statusCode: result.StatusCode, title: "Błąd wyłączenia TOTP", detail: result.Error);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichProfileAsync(result.Data, cancellationToken));
     }
 
     [Authorize]
@@ -189,5 +191,21 @@ public sealed class ProfileController(
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return Guid.TryParse(raw, out var id) ? id : null;
+    }
+
+    private async Task<UserProfileDto?> EnrichProfileAsync(UserProfileDto? profile, CancellationToken cancellationToken)
+    {
+        if (profile?.SteamId64 is not string sid || steamProfileResolver is null)
+        {
+            return profile;
+        }
+
+        var resolved = await steamProfileResolver.ResolveProfilesAsync([sid], cancellationToken);
+        if (resolved.TryGetValue(sid, out var steam))
+        {
+            return profile with { PersonaName = steam.PersonaName, SteamAvatarUrl = steam.AvatarUrl };
+        }
+
+        return profile;
     }
 }
