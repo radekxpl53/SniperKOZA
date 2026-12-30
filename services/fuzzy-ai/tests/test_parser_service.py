@@ -280,3 +280,52 @@ def test_aggregate_match_metrics_caps_overkill_damage_using_remaining_hp():
     _a, _b, players = aggregate_match_metrics(player_info, pd.DataFrame(), hurts, round_ends)
     by_sid = {p.steam_id64: p for p in players}
     assert by_sid[p1].adr == 100.0
+
+
+def test_process_queue_message_forwards_steam_gc_match_id_and_played_at(tmp_path: Path):
+    from datetime import datetime, timezone
+
+    demo_file = tmp_path / "gc_match.dem"
+    demo_file.write_bytes(b"FAKE_DEMO")
+    expected_dt = datetime(2026, 12, 10, 16, 30, 0, tzinfo=timezone.utc)
+    captured = {}
+
+    queue_payload = json.dumps(
+        {
+            "jobId": str(uuid4()),
+            "userId": str(uuid4()),
+            "steamId64": "76561198000000001",
+            "tempFilePath": str(demo_file),
+            "sourceType": 1,
+            "requestedAtUtc": "2026-12-30T17:00:00Z",
+            "matchId": "CS2-999888777",
+            "playedAtUtc": "2026-12-10T16:30:00Z",
+        }
+    )
+
+    def fake_extractor(raw_path: str, job_id=None, explicit_match_id=None, explicit_played_at_utc=None):
+        captured["match_id"] = explicit_match_id
+        captured["played_at"] = explicit_played_at_utc
+        return IngestCallbackRequest(
+            job_id=job_id,
+            match_id=explicit_match_id or "FALLBACK",
+            map_name="de_anubis",
+            played_at_utc=explicit_played_at_utc,
+            score_team_a=13,
+            score_team_b=9,
+            replay_status=ReplayStatus.PARSED,
+            players=[],
+        )
+
+    async def fake_sender(_payload: IngestCallbackRequest, _: Settings):
+        return {"ok": True}
+
+    settings = Settings(demo_temp_dir=str(tmp_path), enable_redis_worker=False)
+    result = asyncio.run(
+        process_queue_message(queue_payload, settings, extractor=fake_extractor, sender=fake_sender)
+    )
+
+    assert captured["match_id"] == "CS2-999888777"
+    assert captured["played_at"] == expected_dt
+    assert result.match_id == "CS2-999888777"
+    assert result.played_at_utc == expected_dt

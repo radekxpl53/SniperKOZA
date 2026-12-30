@@ -27,10 +27,16 @@ async def process_queue_message(
     message = DemoParseQueueMessage.model_validate_json(text)
 
     try:
+        extractor_kwargs: dict[str, object] = {"job_id": message.job_id}
+        if message.match_id is not None:
+            extractor_kwargs["explicit_match_id"] = message.match_id
+        if message.played_at_utc is not None:
+            extractor_kwargs["explicit_played_at_utc"] = message.played_at_utc
+
         callback_payload = await asyncio.to_thread(
             extractor,
             message.temp_file_path,
-            job_id=message.job_id,
+            **extractor_kwargs,
         )
     except DemoFileError as exc:
         callback_payload = IngestCallbackRequest(

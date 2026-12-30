@@ -66,15 +66,16 @@ def _compute_normalized_firing(X_arr:np.ndarray, centers:np.ndarray, sigmas:np.n
     diff = X_exp - centers_exp
     exponent = -(diff**2) / (2.0 * sigmas_exp**2)
     mu = np.exp(exponent)
-    firing = np.ones((n_samples, n_rules), dtype=float)
+    log_firing = np.zeros((n_samples, n_rules), dtype=float)
 
     for j in range(n_features):
-        mf_idx = rule_grid[:,j]
-        mu_j = mu[:, j, mf_idx]
-        firing = firing * mu_j
+        mf_idx = rule_grid[:, j]
+        log_firing = log_firing + exponent[:, j, mf_idx]
 
-    firing_sum = firing.sum(axis=1, keepdims=True)
-    w_bar = firing / (firing_sum + epsilon)
+    firing = np.exp(log_firing)
+    shifted = log_firing - log_firing.max(axis=1, keepdims=True)
+    exp_shifted = np.exp(shifted)
+    w_bar = exp_shifted / (exp_shifted.sum(axis=1, keepdims=True) + epsilon)
 
     return (mu, firing, w_bar)
 

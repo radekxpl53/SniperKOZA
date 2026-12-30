@@ -28,6 +28,8 @@ class DemoParseQueueMessage(BaseModel):
     temp_file_path: str = Field(alias="tempFilePath")
     source_type: IngestSourceType = Field(alias="sourceType")
     requested_at_utc: datetime = Field(alias="requestedAtUtc")
+    match_id: str | None = Field(default=None, alias="matchId")
+    played_at_utc: datetime | None = Field(default=None, alias="playedAtUtc")
 
     @field_validator("source_type", mode="before")
     @classmethod
@@ -107,7 +109,7 @@ class SquadSynergyRequest(BaseModel):
     adr_avg: float = Field(alias="adrAvg", ge=0.0)
     kast_avg: float = Field(alias="kastAvg", ge=0.0, le=100.0)
     adr_std: float = Field(alias="adrStd", ge=0.0)
-    assists_per_round: float = Field(alias="assistsPerRound", ge=0.0)
+    assists_per_round: float = Field(alias="assistsPerRound", ge=0.0, le=5.0)
 
 
 class SquadSynergyResponse(BaseModel):
@@ -138,4 +140,69 @@ class PlayerProfileResponse(BaseModel):
     dominant_role: str = Field(alias="dominantRole")
     is_flex: bool = Field(alias="isFlex")
     weapon_style: str = Field(alias="weaponStyle")
+
+
+class ResearchFcmPcaRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    k: int = Field(ge=2, le=10)
+    m: float = Field(gt=1.0, le=1.70)
+    dataset: str = Field(default="csds_clean+own", min_length=1)
+    max_points: int = Field(default=1000, ge=100, le=2000, alias="maxPoints")
+
+
+class ResearchPcaPoint(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    pc1: float
+    pc2: float
+    pc3: float
+    cluster: int
+    max_mem: float = Field(alias="maxMem")
+    source: str
+
+
+class ResearchPcaCentroid(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    cluster: int
+    role_name: str = Field(alias="roleName")
+    count: int
+    pc1: float
+    pc2: float
+    pc3: float
+
+
+class ResearchFcmPcaResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    dataset: str
+    k: int
+    m: float
+    total_samples: int = Field(alias="totalSamples")
+    sampled_points: int = Field(alias="sampledPoints")
+    n_iter: int = Field(alias="nIter")
+    converged: bool
+    time_ms: float = Field(alias="timeMs")
+    pc: float
+    pe: float
+    xb: float
+    wcss: float
+    silhouette: float
+    min_cluster: int = Field(alias="minCluster")
+    evr: list[float]
+    features: list[str]
+    loadings: dict[str, list[float]]
+    points: list[ResearchPcaPoint]
+    centroids: list[ResearchPcaCentroid]
+
+
+class ResearchSummaryResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    fcm_vs_kmeans: list[dict[str, object]] = Field(alias="fcmVsKmeans")
+    anfis_vs_mlp_summary: list[dict[str, object]] = Field(alias="anfisVsMlpSummary")
+    anfis_vs_mlp_folds: list[dict[str, object]] = Field(alias="anfisVsMlpFolds")
+    anfis_rules_csds: list[str] = Field(alias="anfisRulesCsds")
+    bundles_loaded: dict[str, bool] = Field(alias="bundlesLoaded")
 

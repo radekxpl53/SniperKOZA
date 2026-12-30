@@ -94,3 +94,18 @@ def test_format_rules_validates_feature_names_length():
 
     with pytest.raises(ValueError):
         format_rules(model, feature_names=["only_one"])
+
+
+def test_normalized_firing_no_underflow_on_extreme_inputs():
+    from app.fuzzy.anfis import _compute_normalized_firing
+
+    rule_grid = _build_rule_grid(n_features=2, num_mf=2)
+    centers = np.array([[-1.0, 1.0], [-1.0, 1.0]])
+    sigmas = np.array([[1.0, 1.0], [1.0, 1.0]])
+    extreme_x = np.array([[100.0, -100.0]])
+
+    _mu, _firing, w_bar = _compute_normalized_firing(extreme_x, centers, sigmas, rule_grid)
+
+    assert np.all(np.isfinite(w_bar))
+    assert np.isclose(w_bar.sum(axis=1)[0], 1.0, atol=1e-9)
+    assert w_bar.max() > 0.99

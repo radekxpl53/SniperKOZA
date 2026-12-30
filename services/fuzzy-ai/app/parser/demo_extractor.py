@@ -19,11 +19,16 @@ def extract_match_from_demo(
     raw_file_path: str,
     job_id: UUID | None = None,
     explicit_match_id: str | None = None,
+    explicit_played_at_utc: datetime | None = None,
 ) -> IngestCallbackRequest:
     """parsuje plik .dem lub .dem.bz2 i buduje callback gotowy dla backendu .NET."""
     source_path = validate_demo_file(raw_file_path)
     match_id = (explicit_match_id or compute_file_match_id(source_path))[:64]
-    played_at = datetime.fromtimestamp(source_path.stat().st_mtime, tz=timezone.utc)
+    played_at = (
+        explicit_played_at_utc
+        if explicit_played_at_utc is not None
+        else datetime.fromtimestamp(source_path.stat().st_mtime, tz=timezone.utc)
+    )
 
     dem_path, should_cleanup = prepare_dem_file(source_path)
     try:
