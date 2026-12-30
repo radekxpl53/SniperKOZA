@@ -107,7 +107,13 @@ public sealed record MatchPlayerStatDto(
     double FlashAssists,
     double HeadshotPercent,
     double ImpactRating,
-    string DominantWeaponCategory);
+    string DominantWeaponCategory,
+    string? PersonaName = null,
+    string? AvatarUrl = null,
+    int FirstKills = 0,
+    int FirstDeaths = 0,
+    int TradeKills = 0,
+    double ConsistencyIndex = 0);
 
 public sealed record MatchDetailDto(
     Guid Id,
@@ -134,7 +140,9 @@ public sealed record PlayerCareerDto(
     string? FcmMembershipJson,
     string? DominantTacticalRole,
     string? DominantWeaponRole,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    string? PersonaName = null,
+    string? AvatarUrl = null);
 
 public sealed record CreateMatchRequest(
     string MatchId,
@@ -165,4 +173,6 @@ public sealed record PlayerMatchHistoryItemDto(
     double Adr,
     double Kast,
     double HeadshotPercent,
-    double ImpactRating);
+    double ImpactRating,
+    string TeamSide = "CT",
+    string DominantWeaponCategory = "Rifle");

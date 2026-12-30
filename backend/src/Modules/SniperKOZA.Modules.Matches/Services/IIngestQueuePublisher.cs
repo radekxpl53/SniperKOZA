@@ -16,7 +16,8 @@ public sealed record DemoParseQueueMessage(
     string SteamId64,
     string TempFilePath,
     IngestSourceType SourceType,
-    DateTime RequestedAtUtc);
+    DateTime RequestedAtUtc,
+    DateTime? PlayedAtUtc = null);
 
 public interface IIngestQueuePublisher
 {

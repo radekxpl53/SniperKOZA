@@ -14,7 +14,8 @@ public sealed class MatchesController(
     MatchesQueryService queryService,
     MatchesIngestService ingestService,
     MatchesSeeder seeder,
-    IHostEnvironment environment) : ControllerBase
+    IHostEnvironment environment,
+    SteamProfileService? steamProfileService = null) : ControllerBase
 {
     /// <summary>pobiera liste meczow z SFWP (sortowanie, filtrowanie, wyszukiwanie, paginacja)</summary>
     [HttpGet]
@@ -37,6 +38,23 @@ public sealed class MatchesController(
         if (match is null)
         {
             return Problem(statusCode: 404, title: "Not Found", detail: $"Nie znaleziono meczu o id {id}.");
+        }
+
+        if (steamProfileService is not null && match.Players.Count > 0)
+        {
+            var profiles = await steamProfileService.ResolveProfilesAsync(
+                match.Players.Select(p => p.SteamId64),
+                cancellationToken);
+
+            if (profiles.Count > 0)
+            {
+                var enriched = match.Players
+                    .Select(p => profiles.TryGetValue(p.SteamId64, out var sp)
+                        ? p with { PersonaName = sp.PersonaName, AvatarUrl = sp.AvatarUrl }
+                        : p)
+                    .ToList();
+                match = match with { Players = enriched };
+            }
         }
 
         return Ok(match);
@@ -127,6 +145,7 @@ public sealed class MatchesController(
     public async Task<ActionResult<IngestUploadResponse>> UploadDemo(
         [FromForm] string steamId64,
         IFormFile file,
+        [FromForm] DateTime? playedAtUtc,
         [FromQuery] Guid? devUserId,
         CancellationToken cancellationToken)
     {
@@ -148,7 +167,8 @@ public sealed class MatchesController(
             stream,
             file.FileName,
             file.Length,
-            cancellationToken);
+            cancellationToken,
+            playedAtUtc);
 
         if (!result.Success)
         {
@@ -191,6 +211,20 @@ public sealed class MatchesController(
         var safeCount = Math.Clamp(count, 1, 100);
         var inserted = await seeder.SeedSampleMatchesAsync(safeCount, cancellationToken);
         return Ok(new { insertedMatches = inserted });
+    }
+
+    /// <summary>przelicza liczniki meczow i srednie EMA-5 dla wszystkich graczy na podstawie bazy</summary>
+    [HttpPost("careers/recalculate")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RecalculateAllCareers(CancellationToken cancellationToken)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return Problem(statusCode: 403, title: "Forbidden", detail: "Operacja dostepna tylko w trybie Development.");
+        }
+
+        var updated = await queryService.RecalculateCareersAsync(null, cancellationToken);
+        return Ok(new { playersUpdated = updated });
     }
 
     private Guid? ResolveUserId(Guid? devUserId)

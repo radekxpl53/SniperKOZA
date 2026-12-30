@@ -7,7 +7,10 @@ namespace SniperKOZA.Modules.Matches.Controllers;
 
 [ApiController]
 [Route("api/players/{steamId64}")]
-public sealed class PlayersController(MatchesQueryService queryService) : ControllerBase
+public sealed class PlayersController(
+    MatchesQueryService queryService,
+    MatchesIngestService ingestService,
+    SteamProfileService? steamProfileService = null) : ControllerBase
 {
     /// <summary>pobiera historie meczow gracza (zasob zagniezdzony z SFWP)</summary>
     [HttpGet("matches")]
@@ -47,6 +50,44 @@ public sealed class PlayersController(MatchesQueryService queryService) : Contro
             return Problem(statusCode: 404, title: "Not Found", detail: $"Brak statystyk dla gracza {steamId64}.");
         }
 
+        if (steamProfileService is not null)
+        {
+            var profiles = await steamProfileService.ResolveProfilesAsync([career.SteamId64], cancellationToken);
+            if (profiles.TryGetValue(career.SteamId64, out var sp))
+            {
+                career = career with { PersonaName = sp.PersonaName, AvatarUrl = sp.AvatarUrl };
+            }
+        }
+
         return Ok(career);
+    }
+
+    /// <summary>przelicza i zapisuje profil rozmyty FCM gracza na podstawie aktualnych srednich EMA-5</summary>
+    [HttpPost("career/recompute-fcm")]
+    [ProducesResponseType(typeof(PlayerCareerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<PlayerCareerDto>> RecomputePlayerFcm(
+        string steamId64,
+        CancellationToken cancellationToken)
+    {
+        var result = await ingestService.RecomputePlayerFcmAsync(steamId64, cancellationToken);
+        if (!result.Success)
+        {
+            return Problem(statusCode: result.StatusCode, title: "Blad przeliczania profilu FCM", detail: result.Error);
+        }
+
+        var data = result.Data;
+        if (data is not null && steamProfileService is not null)
+        {
+            var profiles = await steamProfileService.ResolveProfilesAsync([data.SteamId64], cancellationToken);
+            if (profiles.TryGetValue(data.SteamId64, out var sp))
+            {
+                data = data with { PersonaName = sp.PersonaName, AvatarUrl = sp.AvatarUrl };
+            }
+        }
+
+        return Ok(data);
     }
 }
