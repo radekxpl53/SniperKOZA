@@ -1,4 +1,4 @@
-import { KeyRound, LogOut, QrCode, ShieldCheck, Trash2, Upload, UserCheck } from "lucide-react";
+import { ExternalLink, Info, KeyRound, LogOut, QrCode, ShieldCheck, Trash2, Upload, UserCheck } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { ActionButton } from "../components/ui/ActionButton";
 import { AppForm } from "../components/ui/AppForm";
@@ -672,51 +672,104 @@ export function AuthPage() {
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-white p-6 dark:border-[#1e2631] dark:bg-[#11161d]">
-            <div className="mb-3 flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-lg font-semibold">Powiązanie konta Steam</h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-amber-600 dark:text-[#e0a243]" />
+                <h2 className="text-lg font-semibold">Steam Account Link</h2>
+              </div>
+              {steamLink?.linked && (
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-[#3fb950]">
+                  Linked
+                </span>
+              )}
             </div>
 
             {steamLink?.linked && (
-              <p className="mb-3 text-xs text-slate-600 dark:text-slate-400">
-                Połączono: <strong>{steamLink.steamId64}</strong> · AuthCode: <code>{steamLink.maskedAuthCode}</code>
+              <p className="mb-3 text-xs text-slate-600 dark:text-[#8b949e]">
+                SteamID64: <strong className="font-mono text-slate-900 dark:text-white">{steamLink.steamId64}</strong> · AuthCode:{" "}
+                <span className="font-mono text-slate-700 dark:text-[#c9d1d9]">
+                  {steamLink.maskedAuthCode?.trim() ? steamLink.maskedAuthCode : "not set"}
+                </span>
               </p>
             )}
 
+            <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-[#1e2631] dark:bg-[#0d1117] dark:text-[#8b949e]">
+              <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-800 dark:text-[#e6edf3]">
+                <Info className="h-3.5 w-3.5 text-amber-600 dark:text-[#e0a243]" />
+                <span>How to get your CS2 sync codes</span>
+              </div>
+              <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed">
+                <li>
+                  Open Valve&apos;s official{" "}
+                  <a
+                    href="https://help.steampowered.com/en/wizard/HelpWithGameIssue/?appid=730&issueid=128"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-1 font-semibold text-amber-700 underline underline-offset-2 hover:text-amber-600 dark:text-[#e0a243] dark:hover:text-[#f0b95e]"
+                  >
+                    Steam Support CS2 Match History page
+                    <ExternalLink className="h-3 w-3" />
+                  </a>{" "}
+                  (sign in only on official steampowered.com).
+                </li>
+                <li>
+                  Generate your <strong>Game Authentication Code</strong> (format <code>XXXX-XXXXX-XXXX</code>) and copy it below. It is encrypted with AES-256 before saving.
+                </li>
+                <li>
+                  For <strong>Known Sharecode</strong>, copy your latest match token from the same page — or inside CS2 via <strong>Watch → Your Matches → Copy Share Code</strong>.
+                </li>
+              </ol>
+            </div>
+
             <AppForm onSubmit={onSubmitWrapper(steamSaveAction.execute)} className="space-y-3">
               <div>
-                <label className="mb-1 block text-sm font-medium">SteamID64 (17 cyfr)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#c9d1d9]">
+                  SteamID64 (17 digits)
+                </label>
                 <input
                   type="text"
                   value={steamId64}
                   onChange={(e) => setSteamId64(e.target.value)}
                   placeholder="76561198000000001"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#6e7681]">
+                  Auto-filled when you sign in with Steam. Otherwise find it in Steam → Account details.
+                </p>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Game Authentication Code (szyfrowany AES)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#c9d1d9]">
+                  Game Authentication Code (AES encrypted)
+                </label>
                 <input
                   type="password"
                   value={authCode}
                   onChange={(e) => setAuthCode(e.target.value)}
                   placeholder="XXXX-XXXXX-XXXX"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#6e7681]">
+                  Required only for automatic Premier demo syncing. Stored encrypted and never shown in plain text.
+                </p>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Known Sharecode (opcjonalnie)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#c9d1d9]">
+                  Known Sharecode (optional)
+                </label>
                 <input
                   type="text"
                   value={knownSharecode}
                   onChange={(e) => setKnownSharecode(e.target.value)}
                   placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#6e7681]">
+                  Starting point for fetching newer matches automatically (newest CS2 match share code).
+                </p>
               </div>
-              <div className="flex gap-2">
-                <ActionButton type="submit" isPending={steamSaveAction.isPending}>
-                  Zapisz SteamLink
+              <div className="flex gap-2 pt-1">
+                <ActionButton type="submit" variant="amber" isPending={steamSaveAction.isPending} className="rounded-md">
+                  Save Steam Link
                 </ActionButton>
                 {steamLink?.linked && (
                   <ActionButton
@@ -724,8 +777,9 @@ export function AuthPage() {
                     variant="danger"
                     isPending={steamDeleteAction.isPending}
                     onClick={() => void steamDeleteAction.execute()}
+                    className="rounded-md"
                   >
-                    Odłącz Steam
+                    Unlink Steam
                   </ActionButton>
                 )}
               </div>

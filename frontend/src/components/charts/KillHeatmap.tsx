@@ -703,7 +703,7 @@ export function KillHeatmap() {
               <span className="text-[10px] text-slate-400 dark:text-[#6e7681]">Counter-strafe &lt; 34 u/s</span>
             </div>
             <div className="space-y-3">
-              {aimStats.slice(0, 6).map((a, idx) => (
+              {aimStats.map((a, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 min-w-0">
@@ -753,10 +753,10 @@ export function KillHeatmap() {
               </div>
             </div>
             {(() => {
-              const maxBlind = Math.max(1, ...flashStats.slice(0, 6).map((f) => Math.max(f.enemyBlindSec, f.teamBlindSec)));
+              const maxBlind = Math.max(1, ...flashStats.map((f) => Math.max(f.enemyBlindSec, f.teamBlindSec)));
               return (
                 <div className="space-y-3">
-                  {flashStats.slice(0, 6).map((f, idx) => (
+                  {flashStats.map((f, idx) => (
                     <div key={idx} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="truncate font-semibold text-slate-900 dark:text-white">{f.name}</span>
@@ -830,7 +830,7 @@ export function KillHeatmap() {
               Clutch Situations
             </h3>
             <div className="grid gap-2 sm:grid-cols-2">
-              {clutchSummary.slice(0, 6).map((c, idx) => (
+              {clutchSummary.map((c, idx) => (
                 <div
                   key={idx}
                   className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-[#1e2631] dark:bg-[#0d1117]"
