@@ -34,7 +34,9 @@ public sealed record UserProfileDto(
     bool IsActive,
     DateTime CreatedAtUtc,
     bool SteamLinked,
-    string? SteamId64);
+    string? SteamId64,
+    string? PersonaName = null,
+    string? SteamAvatarUrl = null);
 
 public sealed record SteamLinkStatusDto(
     bool Linked,

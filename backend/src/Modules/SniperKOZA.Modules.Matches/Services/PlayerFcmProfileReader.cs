@@ -28,7 +28,8 @@ public sealed class PlayerFcmProfileReader(MatchesDbContext dbContext) : IPlayer
                 p.Ema5Adr,
                 p.Ema5Kast,
                 p.Ema5EntrySuccess,
-                p.Ema5UtilityDamage))
+                p.Ema5UtilityDamage,
+                p.DominantWeaponRole))
             .ToListAsync(cancellationToken);
     }
 }

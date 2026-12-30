@@ -145,6 +145,8 @@ test("processGcResolveJob pobiera demo i wrzuca zadanie na queue:demo_parse", as
   assert.equal(pushed.length, 1);
   assert.equal(pushed[0].sourceType, 1);
   assert.equal(pushed[0].tempFilePath, "/tmp/demos/gc_999888777.dem.bz2");
+  assert.equal(pushed[0].matchId, "CS2-999888777");
+  assert.equal(pushed[0].playedAtUtc, "2026-12-10T16:30:00.000Z");
   assert.equal(callbacks.length, 0);
 });
 

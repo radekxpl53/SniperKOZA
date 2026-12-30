@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SniperKOZA.Modules.Matches.Contracts;
@@ -12,7 +13,8 @@ public sealed class MatchesIngestService(
     MatchesDbContext dbContext,
     ISteamLinkReader steamLinkReader,
     IIngestQueuePublisher queuePublisher,
-    IOptions<IngestOptions> ingestOptions)
+    IOptions<IngestOptions> ingestOptions,
+    IFuzzyAiClient? fuzzyAiClient = null)
 {
     private static readonly string[] AllowedExtensions = [".dem", ".bz2"];
 
@@ -24,6 +26,11 @@ public sealed class MatchesIngestService(
         if (link is null)
         {
             return ServiceResult<IngestSyncResponse>.Fail(404, "Konto nie ma podpietego SteamID64 i Game Authentication Code.");
+        }
+
+        if (string.IsNullOrWhiteSpace(link.AuthCodeEnc))
+        {
+            return ServiceResult<IngestSyncResponse>.Fail(422, "Zalogowales sie przez Steam OpenID, ale brakuje Game Authentication Code. Dodaj go w zakladce Account (/auth), aby uruchomic synchronizacje Steam GC.");
         }
 
         // nie dublujemy aktywnej synchronizacji dla tego samego gracza
@@ -74,7 +81,8 @@ public sealed class MatchesIngestService(
         Stream fileStream,
         string originalFileName,
         long fileLength,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateTime? playedAtUtc = null)
     {
         if (!IsValidSteamId64(steamId64))
         {
@@ -126,8 +134,12 @@ public sealed class MatchesIngestService(
         dbContext.IngestJobs.Add(job);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        DateTime? normalizedPlayedAt = playedAtUtc.HasValue
+            ? DateTime.SpecifyKind(playedAtUtc.Value.ToUniversalTime(), DateTimeKind.Utc)
+            : null;
+
         var queued = await queuePublisher.PublishDemoParseAsync(
-            new DemoParseQueueMessage(job.Id, userId, normalizedSteamId, fullPath, IngestSourceType.ManualUpload, now),
+            new DemoParseQueueMessage(job.Id, userId, normalizedSteamId, fullPath, IngestSourceType.ManualUpload, now, normalizedPlayedAt),
             cancellationToken);
 
         var msg = queued
@@ -269,7 +281,27 @@ public sealed class MatchesIngestService(
                 dbContext.PlayerCareerStats.Add(career);
             }
 
-            CareerStatsCalculator.ApplyMatch(career, stat, now);
+            var isQualifyingMatch = CareerStatsCalculator.HasEnoughRounds(match.ScoreTeamA, match.ScoreTeamB);
+            var hasExistingQualifying = !isQualifyingMatch && await dbContext.MatchPlayerStats
+                .AsNoTracking()
+                .AnyAsync(
+                    s => s.SteamId64 == steamId &&
+                         s.MatchRecordId != match.Id &&
+                         s.MatchRecord.ScoreTeamA + s.MatchRecord.ScoreTeamB >= CareerStatsCalculator.MinTotalRounds,
+                    cancellationToken);
+
+            if (isQualifyingMatch || !hasExistingQualifying)
+            {
+                CareerStatsCalculator.ApplyMatch(career, stat, now);
+                await TryApplyFcmProfileAsync(career, stat.DominantWeaponCategory, cancellationToken);
+            }
+            else
+            {
+                // Krotki mecz (<10 rund): zachowujemy w historii i liczniku, ale nie psujemy EMA-5 ani roli FCM
+                career.MatchesCount += 1;
+                career.UserId ??= linkedUserId;
+                career.UpdatedAtUtc = now;
+            }
             updatedPlayers++;
         }
 
@@ -277,6 +309,114 @@ public sealed class MatchesIngestService(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<IngestCallbackResponse>.Ok(new IngestCallbackResponse(normalizedMatchId, false, updatedPlayers));
+    }
+
+    private async Task TryApplyFcmProfileAsync(
+        PlayerCareerStat career,
+        string? weaponCategory,
+        CancellationToken cancellationToken)
+    {
+        if (fuzzyAiClient is null)
+        {
+            return;
+        }
+
+        var response = await fuzzyAiClient.ProfilePlayerAsync(
+            new FuzzyProfileRequest(
+                Adr: Math.Max(0.0, career.Ema5Adr),
+                Kast: Math.Clamp(career.Ema5Kast, 0.0, 100.0),
+                EntrySuccess: Math.Clamp(career.Ema5EntrySuccess, 0.0, 100.0),
+                UtilityDamage: Math.Max(0.0, career.Ema5UtilityDamage),
+                ClutchWinrate: Math.Clamp(career.Ema5ClutchWinrate, 0.0, 100.0),
+                FlashAssists: Math.Max(0.0, career.Ema5FlashAssists),
+                HeadshotPercent: Math.Clamp(career.Ema5HeadshotPercent, 0.0, 100.0),
+                DominantWeaponCategory: string.IsNullOrWhiteSpace(weaponCategory) ? "Rifle" : weaponCategory.Trim()),
+            cancellationToken);
+
+        if (!response.Success || response.Data is null)
+        {
+            return;
+        }
+
+        career.FcmMembershipJson = JsonSerializer.Serialize(response.Data.Memberships);
+        career.DominantTacticalRole = response.Data.IsFlex ? "Flex" : response.Data.DominantRole;
+        career.DominantWeaponRole = response.Data.WeaponStyle;
+    }
+
+    /// <summary>Przelicza i zapisuje profil FCM dla istniejącego rekordu kariery gracza.</summary>
+    public async Task<ServiceResult<PlayerCareerDto>> RecomputePlayerFcmAsync(
+        string steamId64,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsValidSteamId64(steamId64))
+        {
+            return ServiceResult<PlayerCareerDto>.Fail(422, "Niepoprawny format SteamID64.");
+        }
+
+        if (fuzzyAiClient is null)
+        {
+            return ServiceResult<PlayerCareerDto>.Fail(503, "Klient fuzzy-ai nie jest skonfigurowany.");
+        }
+
+        var normalized = steamId64.Trim();
+        var career = await dbContext.PlayerCareerStats
+            .FirstOrDefaultAsync(c => c.SteamId64 == normalized, cancellationToken);
+
+        if (career is null)
+        {
+            return ServiceResult<PlayerCareerDto>.Fail(404, $"Brak statystyk dla gracza {normalized}.");
+        }
+
+        var weaponCategory = career.DominantWeaponRole switch
+        {
+            "AWPer" => "AWP",
+            "Rifler" => "Rifle",
+            "Eco / Pistol Specialist" => "Pistol",
+            "SMG / Aggressive" => "SMG",
+            "Heavy / Close-Quarters" => "Heavy",
+            var raw when !string.IsNullOrWhiteSpace(raw) => raw.Trim(),
+            _ => "Rifle"
+        };
+
+        var response = await fuzzyAiClient.ProfilePlayerAsync(
+            new FuzzyProfileRequest(
+                Adr: Math.Max(0.0, career.Ema5Adr),
+                Kast: Math.Clamp(career.Ema5Kast, 0.0, 100.0),
+                EntrySuccess: Math.Clamp(career.Ema5EntrySuccess, 0.0, 100.0),
+                UtilityDamage: Math.Max(0.0, career.Ema5UtilityDamage),
+                ClutchWinrate: Math.Clamp(career.Ema5ClutchWinrate, 0.0, 100.0),
+                FlashAssists: Math.Max(0.0, career.Ema5FlashAssists),
+                HeadshotPercent: Math.Clamp(career.Ema5HeadshotPercent, 0.0, 100.0),
+                DominantWeaponCategory: weaponCategory),
+            cancellationToken);
+
+        if (!response.Success || response.Data is null)
+        {
+            return ServiceResult<PlayerCareerDto>.Fail(response.StatusCode, response.Error ?? "Nie udalo sie wyliczyc profilu FCM.");
+        }
+
+        career.FcmMembershipJson = JsonSerializer.Serialize(response.Data.Memberships);
+        career.DominantTacticalRole = response.Data.IsFlex ? "Flex" : response.Data.DominantRole;
+        career.DominantWeaponRole = response.Data.WeaponStyle;
+        career.UpdatedAtUtc = DateTime.UtcNow;
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<PlayerCareerDto>.Ok(new PlayerCareerDto(
+            career.SteamId64,
+            career.UserId,
+            career.MatchesCount,
+            career.Ema5Adr,
+            career.Ema5Kast,
+            career.Ema5EntrySuccess,
+            career.Ema5UtilityDamage,
+            career.Ema5ClutchWinrate,
+            career.Ema5FlashAssists,
+            career.Ema5HeadshotPercent,
+            career.FcmMembershipJson,
+            career.DominantTacticalRole,
+            career.DominantWeaponRole,
+            career.UpdatedAtUtc));
     }
 
     private async Task MarkJobStatusAsync(

@@ -111,6 +111,8 @@ export async function processGcResolveJob(rawJson, deps) {
           tempFilePath,
           sourceType: SOURCE_TYPE_STEAM_GC,
           requestedAtUtc: new Date().toISOString(),
+          matchId: `CS2-${details.matchId}`,
+          playedAtUtc: details.playedAtUtc,
         });
         queuedCount += 1;
       } catch (err) {

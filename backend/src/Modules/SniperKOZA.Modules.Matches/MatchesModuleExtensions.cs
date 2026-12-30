@@ -7,7 +7,6 @@ using SniperKOZA.Modules.Matches.Options;
 using SniperKOZA.Modules.Matches.Persistence;
 using SniperKOZA.Modules.Matches.Services;
 using SniperKOZA.Shared.Contracts.Matches;
-using SniperKOZA.Shared.Contracts.Matches;
 using StackExchange.Redis;
 
 namespace SniperKOZA.Modules.Matches;
@@ -48,10 +47,31 @@ public static class MatchesModuleExtensions
             services.TryAddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions));
         }
 
+        var fuzzyAiBaseUrl = configuration["Services:FuzzyAiBaseUrl"];
+        if (string.IsNullOrWhiteSpace(fuzzyAiBaseUrl))
+        {
+            fuzzyAiBaseUrl = "http://localhost:8000";
+        }
+
+        services.AddHttpClient<IFuzzyAiClient, FuzzyAiClient>(client =>
+        {
+            client.BaseAddress = new Uri(fuzzyAiBaseUrl.TrimEnd('/'));
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+
+        services.AddHttpClient<SteamProfileService>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.steampowered.com");
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+        services.AddScoped<SniperKOZA.Shared.Contracts.Steam.ISteamProfileResolver>(sp =>
+            sp.GetRequiredService<SteamProfileService>());
+
         services.AddScoped<IIngestQueuePublisher, RedisIngestQueuePublisher>();
         services.AddScoped<IIngestJobsReader, IngestJobsReader>();
         services.AddScoped<MatchesIngestService>();
         services.AddScoped<MatchesQueryService>();
+        services.AddScoped<ResearchProxyService>();
         services.AddScoped<MatchesSeeder>();
         services.AddScoped<IPlayerFcmProfileReader, PlayerFcmProfileReader>();
 

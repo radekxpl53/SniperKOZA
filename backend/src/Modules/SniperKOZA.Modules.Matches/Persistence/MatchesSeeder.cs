@@ -78,11 +78,11 @@ public sealed class MatchesSeeder(MatchesDbContext dbContext)
                     FirstDeaths = rng.Next(0, 5),
                     TradeKills = rng.Next(1, 6),
                     ClutchWinrate = Math.Round(rng.NextDouble() * 65 + (roleBias == 3 ? 15 : 0), 2),
-                    UtilityDamage = Math.Round(5 + rng.NextDouble() * 28 + (roleBias == 2 ? 12 : 0), 2),
+                    UtilityDamage = Math.Round(1.0 + rng.NextDouble() * 7.5 + (roleBias == 2 ? 3.0 : 0), 2),
                     FlashAssists = Math.Round(rng.NextDouble() * 1.1 + (roleBias == 2 ? 0.3 : 0), 2),
                     HeadshotPercent = Math.Round(28 + rng.NextDouble() * 42, 2),
                     ImpactRating = Math.Round(0.8 + rng.NextDouble() * 0.7, 2),
-                    ConsistencyIndex = Math.Round(12 + rng.NextDouble() * 18, 2),
+                    ConsistencyIndex = Math.Round(0.12 + rng.NextDouble() * 0.58, 3),
                     DominantWeaponCategory = WeaponCategories[p % WeaponCategories.Length],
                     CreatedAtUtc = match.CreatedAtUtc
                 };

@@ -70,7 +70,13 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
                         p.FlashAssists,
                         p.HeadshotPercent,
                         p.ImpactRating,
-                        p.DominantWeaponCategory))
+                        p.DominantWeaponCategory,
+                        null,
+                        null,
+                        p.FirstKills,
+                        p.FirstDeaths,
+                        p.TradeKills,
+                        p.ConsistencyIndex))
                     .ToList()))
             .FirstOrDefaultAsync(cancellationToken);
     }
@@ -168,15 +174,96 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
 
     public async Task<ServiceResult<bool>> DeleteMatchAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var entity = await dbContext.MatchRecords.FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+        var entity = await dbContext.MatchRecords
+            .Include(m => m.PlayerStats)
+            .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
         if (entity is null)
         {
             return ServiceResult<bool>.Fail(404, "Nie znaleziono meczu.");
         }
 
+        var affectedSteamIds = entity.PlayerStats
+            .Select(p => p.SteamId64)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
         dbContext.MatchRecords.Remove(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (affectedSteamIds.Count > 0)
+        {
+            await RecalculateCareersAsync(affectedSteamIds, cancellationToken);
+        }
+
         return ServiceResult<bool>.Ok(true, 204);
+    }
+
+    public async Task<int> RecalculateCareersAsync(
+        IReadOnlyCollection<string>? steamIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var statsQuery = dbContext.MatchPlayerStats
+            .AsNoTracking()
+            .Include(s => s.MatchRecord)
+            .AsQueryable();
+
+        if (steamIds is not null && steamIds.Count > 0)
+        {
+            statsQuery = statsQuery.Where(s => steamIds.Contains(s.SteamId64));
+        }
+
+        var allStats = await statsQuery.ToListAsync(cancellationToken);
+        var grouped = allStats
+            .GroupBy(s => s.SteamId64, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(x => x.MatchRecord.PlayedAtUtc ?? x.MatchRecord.CreatedAtUtc).ToList(), StringComparer.Ordinal);
+
+        var activeIds = grouped.Keys.ToHashSet(StringComparer.Ordinal);
+        var targetIds = steamIds is not null && steamIds.Count > 0
+            ? steamIds.ToHashSet(StringComparer.Ordinal)
+            : activeIds;
+
+        var existingCareers = await dbContext.PlayerCareerStats
+            .Where(c => targetIds.Contains(c.SteamId64))
+            .ToListAsync(cancellationToken);
+        var careerMap = existingCareers.ToDictionary(c => c.SteamId64, StringComparer.Ordinal);
+
+        // Remove orphaned career rows for players who no longer have any matches
+        if (steamIds is null || steamIds.Count == 0)
+        {
+            var orphans = await dbContext.PlayerCareerStats
+                .Where(c => !activeIds.Contains(c.SteamId64))
+                .ToListAsync(cancellationToken);
+            if (orphans.Count > 0)
+            {
+                dbContext.PlayerCareerStats.RemoveRange(orphans);
+            }
+        }
+        else
+        {
+            foreach (var c in existingCareers.Where(c => !activeIds.Contains(c.SteamId64)))
+            {
+                dbContext.PlayerCareerStats.Remove(c);
+            }
+        }
+
+        var updated = 0;
+        var now = DateTime.UtcNow;
+        foreach (var (sid, rows) in grouped)
+        {
+            if (rows.Count == 0) continue;
+
+            if (!careerMap.TryGetValue(sid, out var career))
+            {
+                career = new PlayerCareerStat { Id = Guid.NewGuid(), SteamId64 = sid };
+                dbContext.PlayerCareerStats.Add(career);
+            }
+
+            CareerStatsCalculator.Recalculate(career, rows, now);
+            updated++;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return updated;
     }
 
     public async Task<PagedResult<PlayerMatchHistoryItemDto>> GetPlayerMatchesAsync(
@@ -249,7 +336,9 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
                 s.Adr,
                 s.Kast,
                 s.HeadshotPercent,
-                s.ImpactRating))
+                s.ImpactRating,
+                s.TeamSide,
+                s.DominantWeaponCategory))
             .ToListAsync(cancellationToken);
 
         var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);

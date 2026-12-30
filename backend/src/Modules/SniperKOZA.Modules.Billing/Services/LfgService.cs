@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SniperKOZA.Modules.Billing.Contracts;
 using SniperKOZA.Modules.Billing.Entities;
 using SniperKOZA.Modules.Billing.Persistence;
+using SniperKOZA.Shared.Contracts.Fuzzy;
 using SniperKOZA.Shared.Contracts.Matches;
 using SniperKOZA.Shared.Contracts.Squads;
 
@@ -277,7 +278,7 @@ public sealed class LfgService(
         string desiredRole,
         IReadOnlyList<string> missingRoles)
     {
-        var memberships = ParseFcmMembership(profile.FcmMembershipJson, profile.DominantTacticalRole);
+        var memberships = ParseFcmMembership(profile.FcmMembershipJson, profile.DominantTacticalRole, profile.DominantWeaponRole);
         var dominantRole = string.IsNullOrWhiteSpace(profile.DominantTacticalRole)
             ? memberships.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault() ?? "Flex"
             : profile.DominantTacticalRole;
@@ -328,9 +329,12 @@ public sealed class LfgService(
             explanation);
     }
 
-    private static Dictionary<string, double> ParseFcmMembership(string? json, string? dominantRole)
+    private static Dictionary<string, double> ParseFcmMembership(
+        string? json,
+        string? dominantRole,
+        string? dominantWeaponRole = null)
     {
-        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var raw = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(json))
         {
             try
@@ -342,7 +346,7 @@ public sealed class LfgService(
                     {
                         if (prop.Value.TryGetDouble(out var val))
                         {
-                            result[prop.Name] = Math.Clamp(val, 0.0, 1.0);
+                            raw[prop.Name] = Math.Clamp(val, 0.0, 1.0);
                         }
                     }
                 }
@@ -358,7 +362,7 @@ public sealed class LfgService(
 
                         if (item.TryGetDouble(out var val))
                         {
-                            result[CanonicalRoles[index]] = Math.Clamp(val, 0.0, 1.0);
+                            raw[CanonicalRoles[index]] = Math.Clamp(val, 0.0, 1.0);
                         }
                         index++;
                     }
@@ -369,12 +373,12 @@ public sealed class LfgService(
             }
         }
 
-        if (result.Count == 0 && !string.IsNullOrWhiteSpace(dominantRole))
+        if (raw.Count == 0 && !string.IsNullOrWhiteSpace(dominantRole))
         {
-            result[dominantRole] = 0.70;
+            raw[dominantRole] = 0.70;
         }
 
-        return result;
+        return FcmRoleMapper.ToCanonicalMemberships(raw, dominantWeaponRole);
     }
 
     private static string? ValidatePostInput(

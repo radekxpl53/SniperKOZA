@@ -1,4 +1,4 @@
-import { KeyRound, LogOut, QrCode, ShieldCheck, Trash2, Upload, UserCheck } from "lucide-react";
+import { ExternalLink, Info, KeyRound, LogOut, QrCode, ShieldCheck, Trash2, Upload, UserCheck } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { ActionButton } from "../components/ui/ActionButton";
 import { AppForm } from "../components/ui/AppForm";
@@ -65,12 +65,29 @@ export function AuthPage() {
   const [knownSharecode, setKnownSharecode] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const steamStatus = params.get("steam");
+    if (steamStatus === "error") {
+      const reason = params.get("reason") ?? "unknown";
+      const map: Record<string, string> = {
+        invalid_state: "Sesja logowania Steam wygasła (błędny parametr state). Spróbuj ponownie.",
+        invalid_signature: "Steam nie potwierdził podpisu logowania OpenID.",
+        account_disabled: "To konto zostało zablokowane przez administratora.",
+        login_failed: "Nie udało się zalogować przez Steam."
+      };
+      setNotice(map[reason] ?? "Logowanie przez Steam nie powiodło się.");
+    } else if (steamStatus === "ok") {
+      setNotice("Zalogowano pomyślnie przez Steam.");
+    }
+  }, []);
+
+  useEffect(() => {
     if (!user || !accessToken) {
       setSteamLink(null);
       return;
     }
 
-    setProfileEmail(user.email);
+    setProfileEmail(user.email.endsWith("@steam.local") ? "" : user.email);
     fetchSteamLink(accessToken)
       .then((status) => {
         setSteamLink(status);
@@ -262,23 +279,23 @@ export function AuthPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-xl space-y-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-lg border border-slate-200 bg-white p-6 dark:border-[#1e2631] dark:bg-[#11161d]">
           <div className="mb-4 flex items-center gap-3">
             <ShieldCheck className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
             <div>
-              <h1 className="text-xl font-bold">Konto i Uwierzytelnienie</h1>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                Logowanie JWT + Refresh Cookie, rejestracja, reset hasła oraz 2FA TOTP.
+              <h1 className="text-xl font-bold">Account &amp; Sign In</h1>
+              <p className="text-sm text-slate-600 dark:text-[#8b949e]">
+                Sign in with Steam or email/password (optional 2FA TOTP).
               </p>
             </div>
           </div>
 
-          <div className="mb-6 flex gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div className="mb-6 flex gap-2 border-b border-slate-200 pb-3 dark:border-[#1e2631]">
             {(
               [
-                ["login", "Logowanie"],
-                ["register", "Rejestracja"],
-                ["reset", "Reset hasła"]
+                ["login", "Sign In"],
+                ["register", "Register"],
+                ["reset", "Reset Password"]
               ] as const
             ).map(([key, label]) => (
               <button
@@ -289,10 +306,10 @@ export function AuthPage() {
                   setMfaChallengeToken(null);
                   setNotice(null);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                   tab === key
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-[#e0a243] text-[#0b0e13]"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-[#8b949e] dark:hover:bg-[#1f2630]"
                 }`}
               >
                 {label}
@@ -313,32 +330,50 @@ export function AuthPage() {
           )}
 
           {tab === "login" && !mfaChallengeToken && (
-            <AppForm onSubmit={onSubmitWrapper(loginAction.execute)} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-sm font-medium">Adres e-mail</label>
-                <input
-                  type="email"
-                  required
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="gracz@sniperkoza.local"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                />
+            <div className="space-y-4">
+              <a
+                href={`${API_BASE_URL}/api/identity/steam/login?returnUrl=${encodeURIComponent("/matches")}`}
+                className="flex w-full items-center justify-center gap-2.5 rounded-md border border-[#2a3340] bg-[#171a21] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1f2630]"
+              >
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#66c0f4] text-[10px] font-black text-[#171a21]">
+                  S
+                </span>
+                <span>Sign in with Steam</span>
+              </a>
+
+              <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-400">
+                <span className="h-px flex-1 bg-slate-200 dark:bg-[#1e2631]" />
+                <span>or email</span>
+                <span className="h-px flex-1 bg-slate-200 dark:bg-[#1e2631]" />
               </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium">Hasło</label>
-                <input
-                  type="password"
-                  required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                />
-              </div>
-              <ActionButton type="submit" isPending={loginAction.isPending} pendingLabel="Logowanie...">
-                Zaloguj się
-              </ActionButton>
-            </AppForm>
+
+              <AppForm onSubmit={onSubmitWrapper(loginAction.execute)} className="space-y-4">
+                <div>
+                  <label className="mb-1 block text-sm font-medium">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="player@sniperkoza.gg"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-medium">Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
+                  />
+                </div>
+                <ActionButton type="submit" variant="amber" isPending={loginAction.isPending} pendingLabel="Signing in..." className="w-full rounded-md">
+                  Sign in
+                </ActionButton>
+              </AppForm>
+            </div>
           )}
 
           {tab === "login" && mfaChallengeToken && (
@@ -475,27 +510,29 @@ export function AuthPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-4">
-          {user.avatarUrl ? (
+          {user.avatarUrl || user.steamAvatarUrl ? (
             <img
-              src={`${API_BASE_URL}${user.avatarUrl}`}
+              src={user.avatarUrl ? `${API_BASE_URL}${user.avatarUrl}` : user.steamAvatarUrl!}
               alt="Avatar użytkownika"
-              className="max-h-20 w-auto rounded-lg border border-slate-200 object-contain dark:border-slate-700"
+              className="h-16 w-16 rounded-md border border-slate-200 object-cover dark:border-[#2a3340]"
             />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+            <div className="flex h-16 w-16 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
               <UserCheck className="h-7 w-7" />
             </div>
           )}
           <div>
-            <h1 className="text-xl font-bold">{user.email}</h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              Rola: <span className="font-semibold">{user.role}</span> · 2FA TOTP:{" "}
-              <span className="font-semibold">{user.totpEnabled ? "Aktywne" : "Wyłączone"}</span>
+            <h1 className="text-xl font-bold">
+              {user.personaName ?? (user.email.endsWith("@steam.local") ? "Steam Account" : user.email)}
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-[#8b949e]">
+              Role: <span className="font-semibold">{user.role}</span> · 2FA TOTP:{" "}
+              <span className="font-semibold">{user.totpEnabled ? "Enabled" : "Off"}</span>
             </p>
           </div>
         </div>
         <ActionButton type="button" variant="secondary" onClick={() => void logout()}>
-          <LogOut className="h-4 w-4" /> Wyloguj
+          <LogOut className="h-4 w-4" /> Log out
         </ActionButton>
       </div>
 
@@ -575,7 +612,7 @@ export function AuthPage() {
         </section>
 
         <section className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-lg border border-slate-200 bg-white p-6 dark:border-[#1e2631] dark:bg-[#11161d]">
             <div className="mb-3 flex items-center gap-2">
               <QrCode className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
               <h2 className="text-lg font-semibold">4-krokowe 2FA TOTP</h2>
@@ -634,52 +671,105 @@ export function AuthPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-3 flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-lg font-semibold">Powiązanie konta Steam</h2>
+          <div className="rounded-lg border border-slate-200 bg-white p-6 dark:border-[#1e2631] dark:bg-[#11161d]">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-amber-600 dark:text-[#e0a243]" />
+                <h2 className="text-lg font-semibold">Steam Account Link</h2>
+              </div>
+              {steamLink?.linked && (
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-[#3fb950]">
+                  Linked
+                </span>
+              )}
             </div>
 
             {steamLink?.linked && (
-              <p className="mb-3 text-xs text-slate-600 dark:text-slate-400">
-                Połączono: <strong>{steamLink.steamId64}</strong> · AuthCode: <code>{steamLink.maskedAuthCode}</code>
+              <p className="mb-3 text-xs text-slate-600 dark:text-[#8b949e]">
+                SteamID64: <strong className="font-mono text-slate-900 dark:text-white">{steamLink.steamId64}</strong> · AuthCode:{" "}
+                <span className="font-mono text-slate-700 dark:text-[#c9d1d9]">
+                  {steamLink.maskedAuthCode?.trim() ? steamLink.maskedAuthCode : "not set"}
+                </span>
               </p>
             )}
 
+            <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-[#1e2631] dark:bg-[#0d1117] dark:text-[#8b949e]">
+              <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-800 dark:text-[#e6edf3]">
+                <Info className="h-3.5 w-3.5 text-amber-600 dark:text-[#e0a243]" />
+                <span>How to get your CS2 sync codes</span>
+              </div>
+              <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed">
+                <li>
+                  Open Valve&apos;s official{" "}
+                  <a
+                    href="https://help.steampowered.com/en/wizard/HelpWithGameIssue/?appid=730&issueid=128"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-1 font-semibold text-amber-700 underline underline-offset-2 hover:text-amber-600 dark:text-[#e0a243] dark:hover:text-[#f0b95e]"
+                  >
+                    Steam Support CS2 Match History page
+                    <ExternalLink className="h-3 w-3" />
+                  </a>{" "}
+                  (sign in only on official steampowered.com).
+                </li>
+                <li>
+                  Generate your <strong>Game Authentication Code</strong> (format <code>XXXX-XXXXX-XXXX</code>) and copy it below. It is encrypted with AES-256 before saving.
+                </li>
+                <li>
+                  For <strong>Known Sharecode</strong>, copy your latest match token from the same page — or inside CS2 via <strong>Watch → Your Matches → Copy Share Code</strong>.
+                </li>
+              </ol>
+            </div>
+
             <AppForm onSubmit={onSubmitWrapper(steamSaveAction.execute)} className="space-y-3">
               <div>
-                <label className="mb-1 block text-sm font-medium">SteamID64 (17 cyfr)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#c9d1d9]">
+                  SteamID64 (17 digits)
+                </label>
                 <input
                   type="text"
                   value={steamId64}
                   onChange={(e) => setSteamId64(e.target.value)}
                   placeholder="76561198000000001"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#6e7681]">
+                  Auto-filled when you sign in with Steam. Otherwise find it in Steam → Account details.
+                </p>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Game Authentication Code (szyfrowany AES)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#c9d1d9]">
+                  Game Authentication Code (AES encrypted)
+                </label>
                 <input
                   type="password"
                   value={authCode}
                   onChange={(e) => setAuthCode(e.target.value)}
                   placeholder="XXXX-XXXXX-XXXX"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#6e7681]">
+                  Required only for automatic Premier demo syncing. Stored encrypted and never shown in plain text.
+                </p>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Known Sharecode (opcjonalnie)</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#c9d1d9]">
+                  Known Sharecode (optional)
+                </label>
                 <input
                   type="text"
                   value={knownSharecode}
                   onChange={(e) => setKnownSharecode(e.target.value)}
                   placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-[#2a3340] dark:bg-[#0d1117]"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#6e7681]">
+                  Starting point for fetching newer matches automatically (newest CS2 match share code).
+                </p>
               </div>
-              <div className="flex gap-2">
-                <ActionButton type="submit" isPending={steamSaveAction.isPending}>
-                  Zapisz SteamLink
+              <div className="flex gap-2 pt-1">
+                <ActionButton type="submit" variant="amber" isPending={steamSaveAction.isPending} className="rounded-md">
+                  Save Steam Link
                 </ActionButton>
                 {steamLink?.linked && (
                   <ActionButton
@@ -687,8 +777,9 @@ export function AuthPage() {
                     variant="danger"
                     isPending={steamDeleteAction.isPending}
                     onClick={() => void steamDeleteAction.execute()}
+                    className="rounded-md"
                   >
-                    Odłącz Steam
+                    Unlink Steam
                   </ActionButton>
                 )}
               </div>

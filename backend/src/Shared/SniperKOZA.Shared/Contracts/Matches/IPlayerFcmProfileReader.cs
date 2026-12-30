@@ -8,7 +8,8 @@ public sealed record PlayerFcmProfileDto(
     double Ema5Adr,
     double Ema5Kast,
     double Ema5EntrySuccess,
-    double Ema5UtilityDamage);
+    double Ema5UtilityDamage,
+    string? DominantWeaponRole = null);
 
 public interface IPlayerFcmProfileReader
 {

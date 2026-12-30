@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using SniperKOZA.Modules.Identity.Contracts;
 using SniperKOZA.Modules.Identity.Persistence;
 using SniperKOZA.Modules.Identity.Services;
+using SniperKOZA.Shared.Contracts.Steam;
 
 namespace SniperKOZA.Modules.Identity.Controllers;
 
@@ -14,7 +15,8 @@ public sealed class AuthController(
     IdentityService identityService,
     JwtTokenService jwtService,
     IdentitySeeder seeder,
-    IHostEnvironment environment) : ControllerBase
+    IHostEnvironment environment,
+    ISteamProfileResolver? steamProfileResolver = null) : ControllerBase
 {
     private const string RefreshCookieName = "sniperkoza_refresh_token";
 
@@ -61,7 +63,7 @@ public sealed class AuthController(
             AppendRefreshCookie(result.RefreshToken);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichAuthAsync(result.Data, cancellationToken));
     }
 
     [HttpPost("login/totp")]
@@ -85,7 +87,7 @@ public sealed class AuthController(
             AppendRefreshCookie(result.RefreshToken);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichAuthAsync(result.Data, cancellationToken));
     }
 
     [HttpPost("refresh")]
@@ -106,7 +108,7 @@ public sealed class AuthController(
             AppendRefreshCookie(result.RefreshToken);
         }
 
-        return Ok(result.Data);
+        return Ok(await EnrichAuthAsync(result.Data, cancellationToken));
     }
 
     [HttpPost("logout")]
@@ -148,6 +150,29 @@ public sealed class AuthController(
 
         DeleteRefreshCookie();
         return Ok(result.Data);
+    }
+
+    private async Task<AuthResponse?> EnrichAuthAsync(AuthResponse? response, CancellationToken cancellationToken)
+    {
+        if (response?.User?.SteamId64 is not string sid || steamProfileResolver is null)
+        {
+            return response;
+        }
+
+        var resolved = await steamProfileResolver.ResolveProfilesAsync([sid], cancellationToken);
+        if (resolved.TryGetValue(sid, out var steam))
+        {
+            return response with
+            {
+                User = response.User with
+                {
+                    PersonaName = steam.PersonaName,
+                    SteamAvatarUrl = steam.AvatarUrl
+                }
+            };
+        }
+
+        return response;
     }
 
     [HttpPost("seed")]
