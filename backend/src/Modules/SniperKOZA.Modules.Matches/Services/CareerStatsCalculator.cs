@@ -4,8 +4,51 @@ namespace SniperKOZA.Modules.Matches.Services;
 
 public static class CareerStatsCalculator
 {
+    // minimalna liczba rund, zeby mecz byl uwzgledniany w EMA-5 i roli FCM (zgodnie z ANFIS)
+    public const int MinTotalRounds = 10;
+
     // wspolczynnik wygladzania dla EMA-5: alpha = 2 / (N + 1) = 2 / 6 = 1/3
     private const double Ema5Alpha = 2.0 / (5.0 + 1.0);
+
+    public static bool HasEnoughRounds(int scoreTeamA, int scoreTeamB)
+        => scoreTeamA + scoreTeamB >= MinTotalRounds;
+
+    public static void Recalculate(
+        PlayerCareerStat career,
+        IReadOnlyList<MatchPlayerStat> chronologicalStats,
+        DateTime utcNow)
+    {
+        if (chronologicalStats.Count == 0)
+        {
+            return;
+        }
+
+        var qualifying = chronologicalStats
+            .Where(s => s.MatchRecord is null || HasEnoughRounds(s.MatchRecord.ScoreTeamA, s.MatchRecord.ScoreTeamB))
+            .ToList();
+
+        // Fallback: jesli gracz ma wylacznie krotkie mecze (<10 rund), liczymy z nich zeby nie pokazywac zer
+        var emaSource = qualifying.Count > 0 ? qualifying : chronologicalStats;
+
+        career.MatchesCount = 0;
+        career.Ema5Adr = 0;
+        career.Ema5Kast = 0;
+        career.Ema5EntrySuccess = 0;
+        career.Ema5UtilityDamage = 0;
+        career.Ema5ClutchWinrate = 0;
+        career.Ema5FlashAssists = 0;
+        career.Ema5HeadshotPercent = 0;
+        career.DominantWeaponRole = null;
+
+        foreach (var stat in emaSource)
+        {
+            ApplyMatch(career, stat, utcNow);
+        }
+
+        // Historia i licznik kariery nadal obejmuja wszystkie rozegrane mecze (w tym krotkie)
+        career.MatchesCount = chronologicalStats.Count;
+        career.UpdatedAtUtc = utcNow;
+    }
 
     public static void ApplyMatch(PlayerCareerStat career, MatchPlayerStat matchStat, DateTime utcNow)
     {

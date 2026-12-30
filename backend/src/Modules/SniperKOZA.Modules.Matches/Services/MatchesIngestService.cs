@@ -281,8 +281,27 @@ public sealed class MatchesIngestService(
                 dbContext.PlayerCareerStats.Add(career);
             }
 
-            CareerStatsCalculator.ApplyMatch(career, stat, now);
-            await TryApplyFcmProfileAsync(career, stat.DominantWeaponCategory, cancellationToken);
+            var isQualifyingMatch = CareerStatsCalculator.HasEnoughRounds(match.ScoreTeamA, match.ScoreTeamB);
+            var hasExistingQualifying = !isQualifyingMatch && await dbContext.MatchPlayerStats
+                .AsNoTracking()
+                .AnyAsync(
+                    s => s.SteamId64 == steamId &&
+                         s.MatchRecordId != match.Id &&
+                         s.MatchRecord.ScoreTeamA + s.MatchRecord.ScoreTeamB >= CareerStatsCalculator.MinTotalRounds,
+                    cancellationToken);
+
+            if (isQualifyingMatch || !hasExistingQualifying)
+            {
+                CareerStatsCalculator.ApplyMatch(career, stat, now);
+                await TryApplyFcmProfileAsync(career, stat.DominantWeaponCategory, cancellationToken);
+            }
+            else
+            {
+                // Krotki mecz (<10 rund): zachowujemy w historii i liczniku, ale nie psujemy EMA-5 ani roli FCM
+                career.MatchesCount += 1;
+                career.UserId ??= linkedUserId;
+                career.UpdatedAtUtc = now;
+            }
             updatedPlayers++;
         }
 

@@ -845,6 +845,14 @@ export function MatchesPage() {
                         <span className="font-semibold">{st.label}</span>
                         <span className="text-white/35">&middot;</span>
                         <span className="text-[11px] uppercase tracking-wider text-white/65">Premier</span>
+                        {selectedMatch.scoreTeamA + selectedMatch.scoreTeamB < 10 && (
+                          <span
+                            title="Short match (under 10 rounds) — visible in history, excluded from EMA-5 & FCM role"
+                            className="rounded border border-amber-400/40 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200"
+                          >
+                            &lt;10 rds · no EMA
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1023,10 +1031,17 @@ export function MatchesPage() {
 
               {playerHistory && playerHistory.items.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {(showAllChips ? playerHistory.items : playerHistory.items.slice(0, 8)).map((item) => (
+                  {(showAllChips ? playerHistory.items : playerHistory.items.slice(0, 8)).map((item) => {
+                    const isShort = item.scoreTeamA + item.scoreTeamB < 10;
+                    return (
                     <div
                       key={item.matchRecordId}
-                      className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] dark:border-[#1e2631] dark:bg-[#0d1117]"
+                      title={isShort ? "Short match (<10 rounds) — excluded from EMA-5 & FCM role" : undefined}
+                      className={`flex items-center gap-2 rounded-md border px-2.5 py-1 text-[11px] ${
+                        isShort
+                          ? "border-amber-300/60 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/10"
+                          : "border-slate-200 bg-slate-50 dark:border-[#1e2631] dark:bg-[#0d1117]"
+                      }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
@@ -1039,8 +1054,14 @@ export function MatchesPage() {
                       <span className="font-mono text-slate-500 dark:text-[#8b949e]">
                         {item.scoreTeamA}:{item.scoreTeamB}
                       </span>
+                      {isShort && (
+                        <span className="rounded bg-amber-500/20 px-1 text-[9px] font-bold uppercase text-amber-700 dark:text-[#e6b35c]">
+                          &lt;10r
+                        </span>
+                      )}
                     </div>
-                  ))}
+                    );
+                  })}
                   {playerHistory.items.length > 8 && (
                     <button
                       type="button"
@@ -1187,8 +1208,16 @@ export function MatchesPage() {
                       <div className="text-lg font-extrabold tracking-tight leading-none">
                         {getMapLabel(match.mapName)}
                       </div>
-                      <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-white/60">
-                        Premier &middot; {match.playerCount} players
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-white/60">
+                        <span>Premier &middot; {match.playerCount} players</span>
+                        {match.scoreTeamA + match.scoreTeamB < 10 && (
+                          <span
+                            title="Short match (under 10 rounds) — excluded from EMA-5 & FCM role"
+                            className="rounded border border-amber-400/40 bg-amber-500/20 px-1 py-0.5 text-[9px] font-semibold text-amber-200"
+                          >
+                            &lt;10r
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 text-[10px] font-semibold text-white/85">

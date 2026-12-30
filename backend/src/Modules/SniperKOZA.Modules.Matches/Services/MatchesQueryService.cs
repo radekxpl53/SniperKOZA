@@ -202,7 +202,6 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
         IReadOnlyCollection<string>? steamIds = null,
         CancellationToken cancellationToken = default)
     {
-        const double alpha = 2.0 / (5.0 + 1.0);
         var statsQuery = dbContext.MatchPlayerStats
             .AsNoTracking()
             .Include(s => s.MatchRecord)
@@ -218,9 +217,10 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
             .GroupBy(s => s.SteamId64, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.OrderBy(x => x.MatchRecord.PlayedAtUtc ?? x.MatchRecord.CreatedAtUtc).ToList(), StringComparer.Ordinal);
 
+        var activeIds = grouped.Keys.ToHashSet(StringComparer.Ordinal);
         var targetIds = steamIds is not null && steamIds.Count > 0
             ? steamIds.ToHashSet(StringComparer.Ordinal)
-            : grouped.Keys.ToHashSet(StringComparer.Ordinal);
+            : activeIds;
 
         var existingCareers = await dbContext.PlayerCareerStats
             .Where(c => targetIds.Contains(c.SteamId64))
@@ -231,7 +231,7 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
         if (steamIds is null || steamIds.Count == 0)
         {
             var orphans = await dbContext.PlayerCareerStats
-                .Where(c => !grouped.Keys.Contains(c.SteamId64))
+                .Where(c => !activeIds.Contains(c.SteamId64))
                 .ToListAsync(cancellationToken);
             if (orphans.Count > 0)
             {
@@ -240,7 +240,7 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
         }
         else
         {
-            foreach (var c in existingCareers.Where(c => !grouped.ContainsKey(c.SteamId64)))
+            foreach (var c in existingCareers.Where(c => !activeIds.Contains(c.SteamId64)))
             {
                 dbContext.PlayerCareerStats.Remove(c);
             }
@@ -251,22 +251,6 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
         foreach (var (sid, rows) in grouped)
         {
             if (rows.Count == 0) continue;
-            var first = rows[0];
-            double adr = first.Adr, kast = first.Kast, entry = first.EntrySuccess;
-            double util = first.UtilityDamage, clutch = first.ClutchWinrate;
-            double flash = first.FlashAssists, hs = first.HeadshotPercent;
-
-            for (var i = 1; i < rows.Count; i++)
-            {
-                var r = rows[i];
-                adr = alpha * r.Adr + (1.0 - alpha) * adr;
-                kast = alpha * r.Kast + (1.0 - alpha) * kast;
-                entry = alpha * r.EntrySuccess + (1.0 - alpha) * entry;
-                util = alpha * r.UtilityDamage + (1.0 - alpha) * util;
-                clutch = alpha * r.ClutchWinrate + (1.0 - alpha) * clutch;
-                flash = alpha * r.FlashAssists + (1.0 - alpha) * flash;
-                hs = alpha * r.HeadshotPercent + (1.0 - alpha) * hs;
-            }
 
             if (!careerMap.TryGetValue(sid, out var career))
             {
@@ -274,15 +258,7 @@ public sealed class MatchesQueryService(MatchesDbContext dbContext)
                 dbContext.PlayerCareerStats.Add(career);
             }
 
-            career.MatchesCount = rows.Count;
-            career.Ema5Adr = Math.Round(adr, 2);
-            career.Ema5Kast = Math.Round(kast, 2);
-            career.Ema5EntrySuccess = Math.Round(entry, 2);
-            career.Ema5UtilityDamage = Math.Round(util, 2);
-            career.Ema5ClutchWinrate = Math.Round(clutch, 2);
-            career.Ema5FlashAssists = Math.Round(flash, 2);
-            career.Ema5HeadshotPercent = Math.Round(hs, 2);
-            career.UpdatedAtUtc = now;
+            CareerStatsCalculator.Recalculate(career, rows, now);
             updated++;
         }
 
