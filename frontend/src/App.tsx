@@ -7,8 +7,9 @@ import { AdminPage } from "./pages/AdminPage";
 import { AuthPage } from "./pages/AuthPage";
 import { HttpErrorPage } from "./pages/HttpErrorPage";
 import { LfgPage } from "./pages/LfgPage";
-import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
+import { MatchesPage } from "./pages/MatchesPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { ResearchLabPage } from "./pages/ResearchLabPage";
 import { SquadsPage } from "./pages/SquadsPage";
 import { WalletPage } from "./pages/WalletPage";
 
@@ -24,26 +25,8 @@ export function App() {
                 <Route path="/lfg" element={<LfgPage />} />
                 <Route path="/wallet" element={<WalletPage />} />
                 <Route path="/squads" element={<SquadsPage />} />
-                <Route
-                  path="/matches"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Premier Matches & Demo Upload"
-                      description="Inspect tick-level match metrics, EMA-5 career trends, and upload local .dem replays."
-                      endpointPrefix="/api/matches"
-                    />
-                  }
-                />
-                <Route
-                  path="/research"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Fuzzy AI Research Lab"
-                      description="Experiment with FCM vs K-Means clustering, PCA projections, and ANFIS vs MLP metrics."
-                      endpointPrefix="/api/research"
-                    />
-                  }
-                />
+                <Route path="/matches" element={<MatchesPage />} />
+                <Route path="/research" element={<ResearchLabPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/admin" element={<AdminPage />} />
                 <Route

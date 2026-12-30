@@ -8,6 +8,8 @@ export interface UserProfile {
   createdAtUtc: string;
   steamLinked: boolean;
   steamId64: string | null;
+  personaName?: string | null;
+  steamAvatarUrl?: string | null;
 }
 
 export interface AuthResponse {

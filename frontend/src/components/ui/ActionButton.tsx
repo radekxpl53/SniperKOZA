@@ -4,13 +4,15 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isPending?: boolean;
   pendingLabel?: string;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "danger" | "amber";
   children: ReactNode;
 }
 
 const VARIANT_CLASSES: Record<NonNullable<ActionButtonProps["variant"]>, string> = {
   primary:
     "bg-indigo-600 text-white hover:bg-indigo-500 disabled:bg-indigo-400 dark:bg-indigo-500 dark:hover:bg-indigo-400",
+  amber:
+    "bg-[#e0a243] font-bold text-[#0b0e13] hover:bg-[#e9b35d] disabled:opacity-50",
   secondary:
     "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
   danger:
